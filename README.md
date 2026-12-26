@@ -21,6 +21,20 @@ Connect the phones and the Mac to the same Wi-Fi, then scan the QR code with Exp
 If Expo Go says the project is incompatible, install the SDK 58 version from https://expo.dev/go.
 If the app stays on "Connecting", allow incoming connections for Node in the macOS firewall.
 
+## Test alone in the iOS Simulator (free)
+
+Needs Xcode with an iOS simulator installed.
+
+    cd ~/Projects/kachuful
+    ./test-ios.sh
+
+Tap Create room, then fill the other seats from a second Terminal window:
+
+    cd ~/Projects/kachuful/server
+    npm run practice -- 123456
+
+Use your own room code. Add a number after it for more practice players (up to 6).
+
 ## Rules used
 
 - One deck. The first round deals the number of cards the host picks, then one fewer each round, down to 1.
