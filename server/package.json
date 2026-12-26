@@ -1,0 +1,20 @@
+{
+  "name": "kachuful-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "tsx": "^4.23.16",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.1.2"
+  }
+}
