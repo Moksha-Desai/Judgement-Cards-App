@@ -45,9 +45,13 @@ test('create, join, drop, stand-in, rejoin, finish, play again', async () => {
     await until(() => a.view?.players.length === 3);
     assert.equal(a.view!.players[1].name, 'Asha 2');
 
-    b.send({ t: 'start', cards: 3 });
-    await until(() => b.errors.length === 1);
-    a.send({ t: 'start', cards: 3 });
+    const settings = { maxCards: 3, order: 'down', dealerRule: true, scoring: 'plus' } as const;
+    b.send({ t: 'settings', settings });
+    b.send({ t: 'start' });
+    await until(() => b.errors.length === 2);
+    a.send({ t: 'settings', settings });
+    await until(() => d.view?.settings.maxCards === 3);
+    a.send({ t: 'start' });
     await until(() => a.view?.phase === 'bidding' && b.view?.phase === 'bidding');
     assert.equal(a.view!.hand.length, 3);
 

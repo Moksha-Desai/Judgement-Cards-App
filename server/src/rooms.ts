@@ -6,7 +6,7 @@ import type { ClientMessage, RoomView, ServerMessage } from './protocol.ts';
 
 export type Conn = { send: (m: ServerMessage) => void };
 type Seat = { name: string; token: string; conn: Conn | null; standIn: boolean; left: boolean; timer?: NodeJS.Timeout };
-type Room = { code: string; seats: Seat[]; host: Seat; game: G.Game | null; botTimer?: NodeJS.Timeout; expiry?: NodeJS.Timeout };
+type Room = { code: string; seats: Seat[]; host: Seat; settings: G.Settings; game: G.Game | null; botTimer?: NodeJS.Timeout; expiry?: NodeJS.Timeout };
 
 export type Options = { graceMs: number; botDelayMs: number; emptyRoomMs: number; maxRooms: number };
 const DEFAULTS: Options = { graceMs: 60_000, botDelayMs: 1_200, emptyRoomMs: 30 * 60_000, maxRooms: 2_000 };
@@ -28,9 +28,10 @@ export function createHub(options: Partial<Options> = {}) {
         name: s.name, connected: !!s.conn, standIn: s.standIn,
         bid: g?.bids[p] ?? null, won: g?.won[p] ?? 0, score: g?.scores[p] ?? 0,
       })),
-      maxCards: G.maxStartCards(Math.max(G.MIN_PLAYERS, room.seats.length)),
+      settings: room.settings,
+      maxCards: G.maxCardsFor(Math.max(G.MIN_PLAYERS, room.seats.length)),
       round: g?.round ?? 0,
-      totalRounds: g?.startCards ?? 0,
+      totalRounds: g?.rounds.length ?? 0,
       cards: g ? G.cardsInRound(g) : 0,
       trump: g ? G.trumpOf(g) : 'S',
       dealer: g?.dealer ?? 0,
@@ -154,7 +155,7 @@ export function createHub(options: Partial<Options> = {}) {
         let code = '';
         do code = String(randomInt(100000, 1000000));
         while (rooms.has(code));
-        const room: Room = { code, seats: [seat], host: seat, game: null };
+        const room: Room = { code, seats: [seat], host: seat, settings: G.DEFAULT_SETTINGS, game: null };
         rooms.set(code, room);
         return attach(conn, room, seat);
       }
@@ -177,10 +178,15 @@ export function createHub(options: Partial<Options> = {}) {
     const { room, seat } = at;
     const i = room.seats.indexOf(seat);
     switch (m.t) {
+      case 'settings':
+        if (seat !== room.host) throw new Error('Only the host can change the rules');
+        if (room.game) throw new Error('Game already started');
+        room.settings = G.checkSettings(m.settings);
+        break;
       case 'start':
         if (seat !== room.host) throw new Error('Only the host can start');
         if (room.game) throw new Error('Game already started');
-        room.game = G.newGame(room.seats.length, m.cards);
+        room.game = G.newGame(room.seats.length, room.settings);
         break;
       case 'bid':
         if (!room.game) throw new Error('Game not started');

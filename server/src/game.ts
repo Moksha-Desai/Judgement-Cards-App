@@ -2,15 +2,23 @@
 export type Suit = 'S' | 'D' | 'C' | 'H';
 export type Card = { suit: Suit; rank: number }; // rank 2..14 (14 = ace)
 export type Play = { seat: number; card: Card };
+export type Settings = {
+  maxCards: number; // biggest round, lowered automatically when there are too many players
+  order: 'up' | 'down' | 'updown';
+  dealerRule: boolean; // the dealer may not make the bids add up to the number of tricks
+  scoring: 'plus' | 'times'; // exact bid scores 10 + bid, or 10 x bid (a made zero scores 10)
+};
 export type RoundRow = { cards: number; trump: Suit; bids: number[]; won: number[]; points: number[] };
 
 export const TRUMPS: Suit[] = ['S', 'D', 'C', 'H'];
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 7;
+export const DEFAULT_SETTINGS: Settings = { maxCards: 10, order: 'up', dealerRule: true, scoring: 'plus' };
 
 export type Game = {
   players: number;
-  startCards: number;
+  settings: Settings;
+  rounds: number[]; // cards dealt in each round
   round: number; // 0-based
   dealer: number;
   turn: number;
@@ -25,8 +33,26 @@ export type Game = {
   rng: () => number;
 };
 
-export const maxStartCards = (players: number) => Math.min(13, Math.floor(52 / players));
-export const cardsInRound = (g: Game) => g.startCards - g.round;
+export const maxCardsFor = (players: number) => Math.min(13, Math.floor(52 / players));
+export const cardsInRound = (g: Game) => g.rounds[g.round];
+
+export function checkSettings(s: Settings): Settings {
+  const ok =
+    s && Number.isInteger(s.maxCards) && s.maxCards >= 1 && s.maxCards <= 13 &&
+    ['up', 'down', 'updown'].includes(s.order) && typeof s.dealerRule === 'boolean' && ['plus', 'times'].includes(s.scoring);
+  if (!ok) throw new Error('Invalid settings');
+  return { maxCards: s.maxCards, order: s.order, dealerRule: s.dealerRule, scoring: s.scoring };
+}
+
+export function roundPlan(players: number, s: Settings): number[] {
+  const top = Math.min(s.maxCards, maxCardsFor(players));
+  const up = Array.from({ length: top }, (_, i) => i + 1);
+  const down = [...up].reverse();
+  return s.order === 'up' ? up : s.order === 'down' ? down : [...up, ...down.slice(1)];
+}
+
+export const pointsFor = (s: Settings, bid: number, won: number) =>
+  won !== bid ? 0 : s.scoring === 'plus' || bid === 0 ? 10 + bid : 10 * bid;
 export const trumpOf = (g: Game) => TRUMPS[g.round % 4];
 export const sameCard = (a: Card, b: Card) => a.suit === b.suit && a.rank === b.rank;
 
@@ -48,11 +74,10 @@ function deal(g: Game) {
   g.turn = (g.dealer + 1) % g.players;
 }
 
-export function newGame(players: number, startCards: number, rng: () => number = Math.random): Game {
+export function newGame(players: number, settings: Settings = DEFAULT_SETTINGS, rng: () => number = Math.random): Game {
   if (!Number.isInteger(players) || players < MIN_PLAYERS || players > MAX_PLAYERS) throw new Error('Need 3 to 7 players');
-  if (!Number.isInteger(startCards) || startCards < 1 || startCards > maxStartCards(players)) throw new Error('Invalid number of cards');
   const g: Game = {
-    players, startCards, round: 0, dealer: 0, turn: 0, phase: 'bidding',
+    players, settings: checkSettings(settings), rounds: roundPlan(players, settings), round: 0, dealer: 0, turn: 0, phase: 'bidding',
     hands: [], bids: [], won: [], scores: Array(players).fill(0),
     trick: [], lastTrick: null, history: [], rng,
   };
@@ -62,7 +87,7 @@ export function newGame(players: number, startCards: number, rng: () => number =
 
 /** The bid the dealer may not make, so that bids can never add up to the number of tricks. */
 export function forbiddenBid(g: Game): number | null {
-  if (g.phase !== 'bidding' || g.turn !== g.dealer) return null;
+  if (!g.settings.dealerRule || g.phase !== 'bidding' || g.turn !== g.dealer) return null;
   const rest = cardsInRound(g) - g.bids.reduce<number>((s, b) => s + (b ?? 0), 0);
   return rest >= 0 ? rest : null;
 }
@@ -117,10 +142,10 @@ export function play(g: Game, seat: number, card: Card) {
 
 function endRound(g: Game) {
   const bids = g.bids as number[];
-  const points = bids.map((b, p) => (g.won[p] === b ? 10 + b : 0));
+  const points = bids.map((b, p) => pointsFor(g.settings, b, g.won[p]));
   points.forEach((pts, p) => (g.scores[p] += pts));
   g.history.push({ cards: cardsInRound(g), trump: trumpOf(g), bids: [...bids], won: [...g.won], points });
-  if (cardsInRound(g) === 1) {
+  if (g.round === g.rounds.length - 1) {
     g.phase = 'over';
     return;
   }

@@ -1,12 +1,13 @@
 /** Messages shared by the server and the app. The app imports types only. */
-import type { Card, Play, RoundRow, Suit } from './game.ts';
-export type { Card, Play, RoundRow, Suit };
+import type { Card, Play, RoundRow, Settings, Suit } from './game.ts';
+export type { Card, Play, RoundRow, Settings, Suit };
 
 export type ClientMessage =
   | { t: 'create'; name: string }
   | { t: 'join'; name: string; code: string }
   | { t: 'resume'; code: string; token: string }
-  | { t: 'start'; cards: number }
+  | { t: 'settings'; settings: Settings }
+  | { t: 'start' }
   | { t: 'bid'; n: number }
   | { t: 'play'; card: Card }
   | { t: 'again' }
@@ -28,7 +29,8 @@ export type RoomView = {
   host: number;
   phase: 'lobby' | 'bidding' | 'playing' | 'over';
   players: PlayerView[];
-  maxCards: number;
+  settings: Settings;
+  maxCards: number; // most cards possible with this many players
   round: number;
   totalRounds: number;
   cards: number;

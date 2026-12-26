@@ -37,10 +37,12 @@ Use your own room code. Add a number after it for more practice players (up to 6
 
 ## Rules used
 
-- One deck. The first round deals the number of cards the host picks, then one fewer each round, down to 1.
+- One deck. Rounds go from 1 card up to 10 (at most 8 with six players, 7 with seven).
 - Trump rotates: spades, diamonds, clubs, hearts.
 - The dealer bids last and cannot make the bids add up to the number of tricks.
 - Exact bid scores 10 + bid. Anything else scores 0.
+- The host can change these in the lobby: biggest round, round order (up, down, or up then down),
+  the dealer rule, and scoring (10 + bid, or 10 x bid with 10 for a made zero).
 - A player who is disconnected for 60 seconds is played by a bot until they return.
 
 ## Checks
