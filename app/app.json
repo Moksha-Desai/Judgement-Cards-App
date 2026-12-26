@@ -7,7 +7,12 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.mokshadesai.kachuful",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Kachuful connects to the game server on your Wi-Fi while testing.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
