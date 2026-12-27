@@ -35,6 +35,11 @@ Tap Create room, then fill the other seats from a second Terminal window:
 
 Use your own room code. Add a number after it for more practice players (up to 6).
 
+## Which server the app uses
+
+- Test builds (`./test-ios.sh`, `npx expo start`) use the server on your Mac.
+- Release builds use the hosted server set in `app/.env.production`.
+
 ## Rules used
 
 - One deck. Rounds go from 1 card up to 10 (at most 8 with six players, 7 with seven).
@@ -52,8 +57,7 @@ Use your own room code. Add a number after it for more practice players (up to 6
 
 ## Not done yet
 
-- The server only runs on your Mac. Friends elsewhere need it hosted, with a `wss://` address
-  set as `EXPO_PUBLIC_SERVER_URL` when building the app.
+- The hosted server is on Render's free plan: it sleeps after 15 idle minutes and any restart ends games.
 - No installable APK yet (needs an Expo account and `npx eas-cli build`).
 - Rooms live in memory, so restarting the server ends all games.
 - Invites share a room code, not a tap-to-join link.
