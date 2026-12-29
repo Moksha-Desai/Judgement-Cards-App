@@ -1,16 +1,25 @@
 import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Final } from './src/Final';
 import { Home } from './src/Home';
 import { Lobby } from './src/Lobby';
-import { Table } from './src/Table';
+import { Table, TRICK_MS } from './src/Table';
 import { colors, styles } from './src/ui';
 import { useRoom } from './src/useRoom';
 
 export default function App() {
   const room = useRoom();
   const { view } = room;
+  // Let everyone see the last trick before the final ranking appears.
+  const over = view?.phase === 'over';
+  const [showFinal, setShowFinal] = useState(false);
+  useEffect(() => {
+    if (!over) return setShowFinal(false);
+    const timer = setTimeout(() => setShowFinal(true), TRICK_MS);
+    return () => clearTimeout(timer);
+  }, [over]);
   return (
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.felt }}>
@@ -23,7 +32,7 @@ export default function App() {
               <Home room={room} />
             ) : view.phase === 'lobby' ? (
               <Lobby room={room} view={view} />
-            ) : view.phase === 'over' ? (
+            ) : over && showFinal ? (
               <Final room={room} view={view} />
             ) : (
               <Table room={room} view={view} />

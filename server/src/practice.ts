@@ -28,6 +28,6 @@ for (const name of ['Ravi', 'Meera', 'Kabir', 'Tara', 'Dev', 'Isha'].slice(0, Nu
       if (v.phase === 'playing') return send({ t: 'play', card: v.legal[Math.floor(Math.random() * v.legal.length)] });
       const bids = [0, 1, 2].filter((n) => n <= v.cards && n !== v.forbiddenBid);
       send({ t: 'bid', n: bids[Math.floor(Math.random() * bids.length)] });
-    }, 900);
+    }, 1800);
   });
 }

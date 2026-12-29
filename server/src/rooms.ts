@@ -9,7 +9,7 @@ type Seat = { name: string; token: string; conn: Conn | null; standIn: boolean; 
 type Room = { code: string; seats: Seat[]; host: Seat; settings: G.Settings; game: G.Game | null; botTimer?: NodeJS.Timeout; expiry?: NodeJS.Timeout };
 
 export type Options = { graceMs: number; botDelayMs: number; emptyRoomMs: number; maxRooms: number };
-const DEFAULTS: Options = { graceMs: 60_000, botDelayMs: 1_200, emptyRoomMs: 30 * 60_000, maxRooms: 2_000 };
+const DEFAULTS: Options = { graceMs: 60_000, botDelayMs: 1_800, emptyRoomMs: 30 * 60_000, maxRooms: 2_000 };
 
 export function createHub(options: Partial<Options> = {}) {
   const opt = { ...DEFAULTS, ...options };

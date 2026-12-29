@@ -20,16 +20,20 @@ export function Button({ title, onPress, disabled, plain }: { title: string; onP
   );
 }
 
-export function PlayingCard({ card, onPress, dim }: { card: Card; onPress?: () => void; dim?: boolean }) {
+type CardProps = { card: Card; onPress?: () => void; dim?: boolean; width?: number; height?: number; corner?: boolean };
+
+/** `corner` puts the rank and suit top left, so they stay readable when cards overlap in a hand. */
+export function PlayingCard({ card, onPress, dim, width = 52, height = 74, corner }: CardProps) {
+  const color = suitColor(card.suit);
   return (
     <Pressable
       accessibilityLabel={`${rankName(card.rank)} of ${SUIT_NAME[card.suit]}`}
       disabled={!onPress}
       onPress={onPress}
-      style={[styles.card, dim && { opacity: 0.4 }]}
+      style={[styles.card, { width, height }, corner && styles.cornerCard, dim && { backgroundColor: '#a7b3ab' }]}
     >
-      <Text style={[styles.rank, { color: suitColor(card.suit) }]}>{rankName(card.rank)}</Text>
-      <Text style={[styles.suit, { color: suitColor(card.suit) }]}>{SUIT[card.suit]}</Text>
+      <Text style={[styles.rank, { color }]}>{rankName(card.rank)}</Text>
+      <Text style={[styles.suit, { color }]}>{SUIT[card.suit]}</Text>
     </Pressable>
   );
 }
@@ -48,7 +52,8 @@ export const styles = StyleSheet.create({
   buttonText: { color: colors.ink, fontSize: 17, fontWeight: '700' },
   panel: { backgroundColor: colors.panel, borderRadius: 12, padding: 12, gap: 6 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', alignItems: 'center' },
-  card: { width: 52, height: 74, backgroundColor: colors.paper, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  card: { width: 52, height: 74, backgroundColor: colors.paper, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#c9c3b2' },
+  cornerCard: { alignItems: 'flex-start', justifyContent: 'flex-start', paddingLeft: 5, paddingTop: 3 },
   rank: { fontSize: 20, fontWeight: '800' },
   suit: { fontSize: 22 },
 });
