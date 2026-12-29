@@ -1,5 +1,5 @@
 #!/bin/bash
-# Starts the game server and opens the app in the iOS Simulator. Stop both with Ctrl+C.
+# Starts the game server and opens the app in the iOS Simulator (no CocoaPods or Xcode build needed). Stop both with Ctrl+C.
 set -e
 cd "$(dirname "$0")"
 
@@ -22,8 +22,9 @@ else
 fi
 
 echo
-echo "Building. The first build is slow. When the app opens: tap Create room, then in a second Terminal window run"
+echo "Opening the game in the simulator, inside the Expo Go test app (installed there automatically)."
+echo "Tap Create room, then in a second Terminal window run"
 echo "  cd \"$PWD/server\" && npm run practice -- ROOMCODE"
 echo
 cd app
-npx expo run:ios "$@"
+npx expo start --ios "$@"
