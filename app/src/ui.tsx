@@ -3,7 +3,7 @@ import type { Card, Suit } from '../../server/src/protocol';
 
 export const colors = { felt: '#0f4c3a', panel: '#17614b', ink: '#1b1b1b', paper: '#fffdf7', gold: '#f2c14e', muted: '#a9c9bd', red: '#c0392b' };
 export const SUIT = { S: '♠', D: '♦', C: '♣', H: '♥' } as const;
-export const SUIT_NAME = { S: 'Spades (Kaali)', D: 'Diamonds (Chokat)', C: 'Clubs (Fulli)', H: 'Hearts (Laal)' } as const;
+export const SUIT_NAME = { S: 'Spades', D: 'Diamonds', C: 'Clubs', H: 'Hearts' } as const;
 const rankName = (r: number) => ({ 11: 'J', 12: 'Q', 13: 'K', 14: 'A' })[r] ?? String(r);
 export const suitColor = (s: Suit) => (s === 'D' || s === 'H' ? colors.red : colors.ink);
 

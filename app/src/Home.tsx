@@ -9,8 +9,8 @@ export function Home({ room }: { room: Room }) {
   const ready = room.online && name.trim().length > 0;
   return (
     <View style={styles.screen}>
-      <Text style={styles.title}>Kachuful</Text>
-      <Text style={styles.muted}>Judgement, with your own group</Text>
+      <Text style={styles.title}>The Judgement Table</Text>
+      <Text style={styles.muted}>Bid your tricks. Win exactly that many.</Text>
       <TextInput style={styles.input} placeholder="Your name" placeholderTextColor="#777" maxLength={14} value={name} onChangeText={setName} />
       <Button title="Create room" disabled={!ready} onPress={() => room.send({ t: 'create', name })} />
       <Text style={[styles.muted, { color: colors.gold }]}>or join a friend</Text>

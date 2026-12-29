@@ -1,22 +1,23 @@
 {
   "expo": {
-    "name": "Kachuful",
-    "slug": "kachuful",
+    "name": "The Judgement Table",
+    "slug": "the-judgement-table",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.mokshadesai.kachuful",
+      "bundleIdentifier": "com.mokshadesai.judgementtable",
       "infoPlist": {
-        "NSLocalNetworkUsageDescription": "Kachuful connects to the game server on your Wi-Fi while testing.",
-        "ITSAppUsesNonExemptEncryption": false
+        "NSLocalNetworkUsageDescription": "The Judgement Table connects to the game server on your Wi-Fi while testing.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDisplayName": "Judgement"
       }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0f4c3a",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

@@ -1,4 +1,4 @@
-# Kachuful
+# The Judgement Table
 
 Multiplayer Kachuful / Judgement for 3 to 7 friends. `app/` is the phone app (Expo SDK 58),
 `server/` deals the cards and checks every move.

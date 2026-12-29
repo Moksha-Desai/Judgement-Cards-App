@@ -32,7 +32,7 @@ export function Lobby({ room, view }: { room: Room; view: RoomView }) {
     <View style={styles.screen}>
       <Text style={styles.muted}>Room code</Text>
       <Text style={styles.title}>{view.code}</Text>
-      <Button title="Invite friends" onPress={() => Share.share({ message: `Join my Kachuful game. Room code: ${view.code}` }).catch(() => {})} />
+      <Button title="Invite friends" onPress={() => Share.share({ message: `Join my game on The Judgement Table. Room code: ${view.code}` }).catch(() => {})} />
       <View style={styles.panel}>
         {view.players.map((p, i) => (
           <Text key={i} style={styles.text}>
