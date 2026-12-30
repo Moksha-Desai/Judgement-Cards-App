@@ -54,6 +54,7 @@ export function Table({ room, view }: { room: Room; view: RoomView }) {
   const round = between && !over ? view.round - 1 : view.round;
   const mine = !over && !between && view.turn === view.you;
   const you = view.players[view.you];
+  const shown = between ? { ...you, bid: last.bids[view.you], won: last.won[view.you] } : you;
   const current = view.players[view.turn];
   const botIn = useCountdown(current.botIn);
   const latest = view.trick[view.trick.length - 1];
@@ -161,8 +162,8 @@ export function Table({ room, view }: { room: Room; view: RoomView }) {
               <Speech said={room.said[view.you]} style={{ top: -14, alignSelf: 'center' }} />
             </View>
             <View style={t.side}>
-              <Text serif numberOfLines={1} style={{ fontSize: 25 }}>{you.bid === null ? 'No bid' : `${you.won} of ${you.bid}`}</Text>
-              <Boxes player={you} />
+              <Text serif numberOfLines={1} style={{ fontSize: 25 }}>{shown.bid === null ? 'No bid' : `${shown.won} of ${shown.bid}`}</Text>
+              <Boxes player={shown} />
               <Text style={{ fontSize: 13, color: colors.muted }}>{you.score} pts{!between && view.dealer === view.you ? ' · dealer' : ''}</Text>
             </View>
           </View>
