@@ -5,10 +5,11 @@ import { botBid, botCard } from './bot.ts';
 import type { ClientMessage, RoomView, ServerMessage } from './protocol.ts';
 
 export type Conn = { send: (m: ServerMessage) => void };
-type Seat = { name: string; token: string; conn: Conn | null; standIn: boolean; left: boolean; bot: boolean; timer?: NodeJS.Timeout };
+type Seat = { name: string; avatar: number; token: string; conn: Conn | null; standIn: boolean; left: boolean; bot: boolean; timer?: NodeJS.Timeout };
 type Room = { code: string; seats: Seat[]; host: Seat; settings: G.Settings; game: G.Game | null; botTimer?: NodeJS.Timeout; expiry?: NodeJS.Timeout };
 
 export type Options = { graceMs: number; botDelayMs: number; emptyRoomMs: number; maxRooms: number };
+const AVATARS = 8; // one more than the seats, so everyone can look different
 const BOT_NAMES = ['Ace', 'Pip', 'Duke', 'Queenie', 'Dot', 'Rook'];
 const DEFAULTS: Options = { graceMs: 60_000, botDelayMs: 1_000, emptyRoomMs: 30 * 60_000, maxRooms: 2_000 };
 
@@ -26,7 +27,7 @@ export function createHub(options: Partial<Options> = {}) {
       host: room.seats.indexOf(room.host),
       phase: g ? g.phase : 'lobby',
       players: room.seats.map((s, p) => ({
-        name: s.name, connected: !!s.conn || s.bot, standIn: s.standIn && !s.bot, bot: s.bot,
+        name: s.name, avatar: s.avatar, connected: !!s.conn || s.bot, standIn: s.standIn && !s.bot, bot: s.bot,
         bid: g?.bids[p] ?? null, won: g?.won[p] ?? 0, score: g?.scores[p] ?? 0,
       })),
       settings: room.settings,
@@ -142,12 +143,15 @@ export function createHub(options: Partial<Options> = {}) {
 
   const cleanName = (name: unknown) => (typeof name === 'string' ? name.trim().slice(0, 14) : '');
 
-  function newSeat(room: Room | null, rawName: unknown): Seat {
+  function newSeat(room: Room | null, rawName: unknown, wanted?: unknown): Seat {
     let name = cleanName(rawName);
     if (!name) throw new Error('Enter your name');
     const taken = new Set(room?.seats.map((s) => s.name));
     for (let n = 2, base = name; taken.has(name); n++) name = `${base} ${n}`;
-    return { name, token: randomUUID(), conn: null, standIn: false, left: false, bot: false };
+    const used = new Set(room?.seats.map((s) => s.avatar));
+    const free = Array.from({ length: AVATARS }, (_, i) => i).filter((i) => !used.has(i));
+    const pick = Number.isInteger(wanted) && free.includes(wanted as number) ? (wanted as number) : free[randomInt(free.length)];
+    return { name, avatar: pick, token: randomUUID(), conn: null, standIn: false, left: false, bot: false };
   }
 
   function addBot(room: Room) {
@@ -163,7 +167,7 @@ export function createHub(options: Partial<Options> = {}) {
       if (where.has(conn)) throw new Error('You are already in a room');
       if (m.t === 'create') {
         if (rooms.size >= opt.maxRooms) throw new Error('Server is full, try later');
-        const seat = newSeat(null, m.name);
+        const seat = newSeat(null, m.name, m.avatar);
         let code = '';
         do code = String(randomInt(100000, 1000000));
         while (rooms.has(code));
@@ -185,7 +189,7 @@ export function createHub(options: Partial<Options> = {}) {
       if (!room) throw new Error('No room with that code');
       if (room.game) throw new Error('That game has already started');
       if (room.seats.length >= G.MAX_PLAYERS) throw new Error('Room is full');
-      const seat = newSeat(room, m.name);
+      const seat = newSeat(room, m.name, m.avatar);
       room.seats.push(seat);
       return attach(conn, room, seat);
     }

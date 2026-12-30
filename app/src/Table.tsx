@@ -3,8 +3,9 @@ import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Card, PlayerView, RoomView } from '../../server/src/protocol';
 import { Scoreboard } from './Scoreboard';
+import { SuitIcon } from './Suit';
 import { Avatar, SEAT, seatPoint, TableFrame, type Point } from './TableFrame';
-import { Button, buzz, colors, PlayingCard, Sheet, styles, SUIT, SUIT_NAME, suitColor, Text } from './ui';
+import { Button, buzz, colors, PlayingCard, Sheet, styles, SUIT_NAME, suitColor, Text } from './ui';
 import type { Room } from './useRoom';
 
 const CARD = 62;
@@ -76,8 +77,7 @@ export function Table({ room, view }: { room: Room; view: RoomView }) {
       <View style={[t.bar, { width }]}>
         <Button small kind="plain" title="Scores" style={{ width: 88 }} onPress={() => setPanel('scores')} />
         <View style={{ alignItems: 'center' }}>
-          <Text style={{ fontWeight: '800', fontSize: 18 }}>Round {round + 1}</Text>
-          <Text style={[styles.muted, { fontSize: 14, lineHeight: 18 }]}>of {view.totalRounds}</Text>
+          <Text style={{ fontWeight: '800', fontSize: 20 }}>Round {round + 1} of {view.totalRounds}</Text>
         </View>
         <Button small kind="plain" title="Leave" style={{ width: 88 }} onPress={() => setPanel('leave')} />
       </View>
@@ -85,13 +85,13 @@ export function Table({ room, view }: { room: Room; view: RoomView }) {
       <TableFrame width={width} height={height}>
         <View pointerEvents="none" style={t.centre}>
           <View accessible accessibilityLabel={`Trump is ${SUIT_NAME[trump]}`} style={t.trump}>
-            <Text allowFontScaling={false} style={{ fontSize: 26, lineHeight: 32, color: suitColor(trump) }}>{SUIT[trump]}</Text>
+            <SuitIcon suit={trump} size={27} color={suitColor(trump)} />
           </View>
           {!small && <Text allowFontScaling={false} style={t.trumpText}>trump</Text>}
         </View>
 
         {view.players.map((p, i) => (
-          <Seat key={i} player={p} index={i} label={name(i)} at={at(i, 1)} active={!between && !over && i === view.turn} dealer={!between && i === view.dealer} result={between ? { bid: last.bids[i], won: last.won[i], points: last.points[i] } : null} />
+          <Seat key={i} player={p} small={small} label={name(i)} at={at(i, 1)} active={!between && !over && i === view.turn} dealer={!between && i === view.dealer} result={between ? { bid: last.bids[i], won: last.won[i], points: last.points[i] } : null} />
         ))}
 
         {plays.map((p) => (
@@ -125,7 +125,7 @@ export function Table({ room, view }: { room: Room; view: RoomView }) {
               }}
               style={({ pressed }) => [t.chip, pressed && { transform: [{ scale: 0.88 }] }, bid === view.forbiddenBid && { opacity: 0.25 }]}
             >
-              <Text allowFontScaling={false} style={{ color: colors.ink, fontSize: 20, fontWeight: '900' }}>{bid}</Text>
+              <Text allowFontScaling={false} style={{ fontSize: 21, fontWeight: '900' }}>{bid}</Text>
             </Pressable>
           ))}
         </View>
@@ -167,16 +167,17 @@ function useFinishedTrick(view: RoomView, roundEnd: boolean) {
   return { visible: key !== '' && step < 2, collecting: step === 1 };
 }
 
-type SeatProps = { player: PlayerView; index: number; label: string; at: Point; active: boolean; dealer: boolean; result: { bid: number; won: number; points: number } | null };
+type SeatProps = { player: PlayerView; small: boolean; label: string; at: Point; active: boolean; dealer: boolean; result: { bid: number; won: number; points: number } | null };
 
-function Seat({ player, index, label, at, active, dealer, result }: SeatProps) {
+function Seat({ player, small, label, at, active, dealer, result }: SeatProps) {
   const away = player.standIn ? 'Bot playing' : player.connected ? '' : 'Reconnecting';
   const exact = !result && player.bid !== null && player.won === player.bid;
   const line = result ? (result.points ? `+${result.points}` : `${result.won} of ${result.bid}`) : away || (player.bid === null ? 'No bid yet' : `${player.won} of ${player.bid}`);
   const ink = active ? { color: colors.ink } : null;
   return (
     <View style={[t.seat, { left: at.x - SEAT.w / 2, top: at.y - SEAT.h / 2 }]}>
-      <Avatar name={player.name} index={index} ring={active} faded={!!away} />
+      <Avatar look={player.avatar} active={active} faded={!!away} size={small ? 50 : 60} />
+      <Bubble bid={player.bid} />
       <View accessibilityLabel={`${player.score} points`} style={t.score}>
         <Text allowFontScaling={false} style={{ color: colors.ink, fontSize: 12, fontWeight: '900' }}>{player.score}</Text>
       </View>
@@ -190,6 +191,27 @@ function Seat({ player, index, label, at, active, dealer, result }: SeatProps) {
         <Text numberOfLines={1} style={[{ fontSize: 13, lineHeight: 16, fontWeight: '700', color: result?.points || exact ? colors.good : colors.muted }, ink]}>{line}</Text>
       </View>
     </View>
+  );
+}
+
+/** Pops up over a player for a moment when they bid. */
+function Bubble({ bid }: { bid: number | null }) {
+  const show = useRef(new Animated.Value(0)).current;
+  const before = useRef(bid);
+  useEffect(() => {
+    if (before.current === null && bid !== null) {
+      Animated.sequence([
+        Animated.spring(show, { toValue: 1, friction: 5, tension: 90, useNativeDriver: true }),
+        Animated.delay(1100),
+        Animated.timing(show, { toValue: 0, duration: 200, useNativeDriver: true }),
+      ]).start();
+    }
+    before.current = bid;
+  }, [bid, show]);
+  return (
+    <Animated.View pointerEvents="none" style={[t.bubble, { opacity: show, transform: [{ scale: show }] }]}>
+      <Text allowFontScaling={false} style={{ color: colors.ink, fontSize: 24, lineHeight: 32, fontWeight: '800' }}>{bid ?? ''}</Text>
+    </Animated.View>
   );
 }
 
@@ -239,29 +261,45 @@ function Hand({ room, view, width, twoRows, choosing }: { room: Room; view: Room
       const arc = split || count < 2 ? 0 : (off * off * 12) / ((count - 1) / 2) ** 2;
       const top = base + r * (CARD_H - 22) + (choosing && legal ? 0 : 12) + arc;
       return (
-        <View key={card.suit + card.rank} style={{ position: 'absolute', left: start + i * step, top, transform: [{ rotate: split ? '0deg' : `${(off * 13) / Math.max(count, 4)}deg` }] }}>
+        <Dealt key={`${view.round}${card.suit}${card.rank}`} order={r * half + i} style={{ left: start + i * step, top }} rotate={split ? '0deg' : `${(off * 13) / Math.max(count, 4)}deg`}>
           <PlayingCard
             card={card}
             width={CARD}
             dim={choosing && !legal}
             onPress={legal ? () => { buzz.tap(); room.send({ t: 'play', card }); } : undefined}
           />
-        </View>
+        </Dealt>
       );
     });
   });
 }
 
+/** Slides each card in from the table, one after another, when a round is dealt. */
+function Dealt({ order, style, rotate, children }: { order: number; style: { left: number; top: number }; rotate: string; children: React.ReactNode }) {
+  const deal = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.spring(deal, { toValue: 1, friction: 8, tension: 60, delay: order * 60, useNativeDriver: true }).start();
+  }, [deal, order]);
+  return (
+    <Animated.View
+      style={[{ position: 'absolute' }, style, { opacity: deal.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }), transform: [{ translateY: deal.interpolate({ inputRange: [0, 1], outputRange: [-220, 0] }) }, { rotate }] }]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
 const t = StyleSheet.create({
+  bubble: { position: 'absolute', top: -14, right: 2, minWidth: 40, height: 40, borderRadius: 20, borderBottomLeftRadius: 4, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', zIndex: 5 },
   bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 6 },
   centre: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  trump: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
+  trump: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.paper, borderWidth: 3, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   trumpText: { fontSize: 13, lineHeight: 17, fontWeight: '700', marginTop: 2 },
   seat: { position: 'absolute', width: SEAT.w, height: SEAT.h, alignItems: 'center' },
   score: { position: 'absolute', top: -2, left: 8, minWidth: 24, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
   dealer: { position: 'absolute', top: -2, right: 12, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
-  plate: { marginTop: -6, backgroundColor: colors.plate, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, alignItems: 'center', minWidth: 80, maxWidth: SEAT.w },
+  plate: { marginTop: -4, backgroundColor: colors.plate, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, alignItems: 'center', minWidth: 80, maxWidth: SEAT.w },
   status: { minHeight: 56, justifyContent: 'center', paddingHorizontal: 12 },
   bids: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingHorizontal: 8, paddingBottom: 6 },
-  chip: { width: CHIP, height: CHIP, borderRadius: CHIP / 2, backgroundColor: colors.accent, borderWidth: 4, borderColor: '#FFE3AE', borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  chip: { width: CHIP, height: CHIP, borderRadius: CHIP / 2, backgroundColor: '#E23D74', borderWidth: 5, borderColor: '#FFF9EE', borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
 });

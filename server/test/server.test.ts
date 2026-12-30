@@ -36,7 +36,7 @@ test('create, join, drop, stand-in, rejoin, finish, play again', async () => {
   const url = `ws://127.0.0.1:${(server.http.address() as AddressInfo).port}`;
   try {
     const a = await client(url);
-    a.send({ t: 'create', name: 'Asha' });
+    a.send({ t: 'create', name: 'Asha', avatar: 5 });
     await until(() => !!a.code);
     const b = await client(url);
     b.send({ t: 'join', name: 'Asha', code: a.code });
@@ -44,6 +44,8 @@ test('create, join, drop, stand-in, rejoin, finish, play again', async () => {
     d.send({ t: 'join', name: 'Dev', code: a.code });
     await until(() => a.view?.players.length === 3);
     assert.equal(a.view!.players[1].name, 'Asha 2');
+    assert.equal(a.view!.players[0].avatar, 5);
+    assert.equal(new Set(a.view!.players.map((p) => p.avatar)).size, 3);
 
     const settings = { maxCards: 3, order: 'down', dealerRule: true, scoring: 'plus' } as const;
     b.send({ t: 'settings', settings });

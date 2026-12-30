@@ -41,7 +41,7 @@ export function Lobby({ room, view }: { room: Room; view: RoomView }) {
     <View style={{ flexGrow: 1, alignItems: 'center', paddingTop: 10 }}>
       <TableFrame width={width} height={height}>
         <View pointerEvents="none" style={l.centre}>
-          <Text style={styles.muted}>Room code</Text>
+          <Text style={{ fontSize: 17, fontWeight: '700' }}>Room code</Text>
           <Text selectable style={l.code}>{view.code}</Text>
         </View>
         {Array.from({ length: seats }, (_, k) => {
@@ -56,7 +56,7 @@ export function Lobby({ room, view }: { room: Room; view: RoomView }) {
                 onPress={() => { buzz.tap(); room.send({ t: 'addBot' }); }}
                 style={({ pressed }) => [l.seat, place, pressed && { opacity: 0.5 }]}
               >
-                <View style={l.empty}><Text style={{ fontSize: 24, lineHeight: 28, fontWeight: '700', color: colors.muted }}>{host ? '+' : ''}</Text></View>
+                <View style={l.empty}><Text style={{ fontSize: 34, lineHeight: 42, fontWeight: '800', color: colors.accent }}>{host ? '+' : ''}</Text></View>
                 <View style={l.plate}><Text style={[l.name, { color: colors.muted }]}>{host ? 'Add bot' : 'Empty'}</Text></View>
               </Pressable>
             );
@@ -68,7 +68,7 @@ export function Lobby({ room, view }: { room: Room; view: RoomView }) {
               onPress={() => { buzz.tap(); room.send({ t: 'removeBot', seat: i }); }}
               style={[l.seat, place]}
             >
-              <Avatar name={p.name} index={i} faded={!p.connected} />
+              <Avatar look={p.avatar} faded={!p.connected} size={seats > 6 && height < 340 ? 46 : 60} />
               <View style={l.plate}>
                 <Text numberOfLines={1} style={l.name}>{i === view.you ? 'You' : p.name}</Text>
                 <Text numberOfLines={1} style={l.note}>{note}</Text>
@@ -95,7 +95,7 @@ export function Lobby({ room, view }: { room: Room; view: RoomView }) {
               Exact bid scores {settings.scoring === 'plus' ? '10 + bid' : '10 × bid'}. {settings.dealerRule ? 'Dealer rule on.' : 'Dealer rule off.'}
             </Text>
           </View>
-          {host && <Button small kind="plain" title="Change" onPress={() => setEditing(true)} style={{ backgroundColor: colors.plate }} />}
+          {host && <Button small kind="plain" title="Change" onPress={() => setEditing(true)}  />}
         </View>
         <Button kind="quiet" title="Leave room" onPress={room.leave} />
       </View>
@@ -112,10 +112,10 @@ export function Lobby({ room, view }: { room: Room; view: RoomView }) {
 
 const l = StyleSheet.create({
   centre: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  code: { fontSize: 36, lineHeight: 44, fontWeight: '900', letterSpacing: 3 },
+  code: { fontSize: 42, lineHeight: 48, fontWeight: '800', letterSpacing: 3, color: colors.accentTop, textShadowColor: '#04414A', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 },
   seat: { position: 'absolute', width: SEAT.w, height: SEAT.h, alignItems: 'center' },
-  empty: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.muted, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
-  plate: { marginTop: -6, backgroundColor: colors.plate, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, minWidth: 78, maxWidth: SEAT.w, alignItems: 'center' },
+  empty: { width: 60, height: 60, borderRadius: 30, borderWidth: 3, borderStyle: 'dashed', borderColor: colors.muted, backgroundColor: 'rgba(31,10,58,0.75)', alignItems: 'center', justifyContent: 'center' },
+  plate: { marginTop: -4, backgroundColor: colors.plate, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, minWidth: 78, maxWidth: SEAT.w, alignItems: 'center' },
   name: { fontSize: 14, lineHeight: 18, fontWeight: '800' },
   note: { fontSize: 12, lineHeight: 15, color: colors.muted, fontWeight: '600' },
 });

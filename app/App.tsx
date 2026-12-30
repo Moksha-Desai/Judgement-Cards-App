@@ -1,10 +1,12 @@
+import { Baloo2_600SemiBold, Baloo2_700Bold, Baloo2_800ExtraBold, useFonts } from '@expo-google-fonts/baloo-2';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Final } from './src/Final';
 import { Home } from './src/Home';
 import { Lobby } from './src/Lobby';
+import { Scene } from './src/Scene';
 import { Table, ROUND_MS } from './src/Table';
 import { colors, styles, Text } from './src/ui';
 import { useRoom } from './src/useRoom';
@@ -20,9 +22,13 @@ export default function App() {
     const timer = setTimeout(() => setShowFinal(true), ROUND_MS);
     return () => clearTimeout(timer);
   }, [over]);
+  const [fonts, fontError] = useFonts({ Baloo2_600SemiBold, Baloo2_700Bold, Baloo2_800ExtraBold });
+  if (!fonts && !fontError) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Scene calm={!!view && !(over && showFinal)} />
+      <SafeAreaView style={{ flex: 1 }}>
         <StatusBar style="light" />
         {!room.online && <Text style={[styles.muted, { color: colors.accent }]}>Connecting…</Text>}
         {!!room.error && <Text style={{ backgroundColor: colors.red, color: colors.text, fontSize: 15, fontWeight: '700', textAlign: 'center', padding: 10, marginHorizontal: 16, borderRadius: 12, overflow: 'hidden' }}>{room.error}</Text>}
@@ -40,6 +46,7 @@ export default function App() {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+     </View>
     </SafeAreaProvider>
   );
 }

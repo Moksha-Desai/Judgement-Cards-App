@@ -3,8 +3,8 @@ import type { Card, Play, RoundRow, Settings, Suit } from './game.ts';
 export type { Card, Play, RoundRow, Settings, Suit };
 
 export type ClientMessage =
-  | { t: 'create'; name: string; solo?: boolean } // solo: start at once against bots
-  | { t: 'join'; name: string; code: string }
+  | { t: 'create'; name: string; avatar?: number; solo?: boolean } // solo: start at once against bots
+  | { t: 'join'; name: string; avatar?: number; code: string }
   | { t: 'resume'; code: string; token: string }
   | { t: 'settings'; settings: Settings }
   | { t: 'addBot' }
@@ -18,6 +18,7 @@ export type ClientMessage =
 
 export type PlayerView = {
   name: string;
+  avatar: number; // which character, 0 to 7
   connected: boolean;
   standIn: boolean; // a bot is covering for a person who dropped out
   bot: boolean; // a bot the host added
