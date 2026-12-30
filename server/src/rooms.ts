@@ -1,17 +1,18 @@
 /** Rooms, seats, rejoining and stand-in bots. Independent of the network layer so it can be tested. */
 import { randomInt, randomUUID } from 'node:crypto';
 import * as G from './game.ts';
-import { botBid, botCard } from './bot.ts';
+import { botBid, botCard, botDoubts } from './bot.ts';
 import type { ClientMessage, RoomView, ServerMessage } from './protocol.ts';
 
 export type Conn = { send: (m: ServerMessage) => void };
-type Seat = { name: string; avatar: number; token: string; conn: Conn | null; standIn: boolean; left: boolean; bot: boolean; timer?: NodeJS.Timeout };
-type Room = { code: string; seats: Seat[]; host: Seat; settings: G.Settings; game: G.Game | null; botTimer?: NodeJS.Timeout; expiry?: NodeJS.Timeout };
+type Seat = { name: string; avatar: number; token: string; conn: Conn | null; standIn: boolean; left: boolean; bot: boolean; spoke: number; awayUntil: number; timer?: NodeJS.Timeout };
+type Room = { code: string; seats: Seat[]; host: Seat; settings: G.Settings; game: G.Game | null; bidMoods: (G.Mood | null)[]; since: number; doubts: boolean; botTimer?: NodeJS.Timeout; expiry?: NodeJS.Timeout };
 
-export type Options = { graceMs: number; botDelayMs: number; emptyRoomMs: number; maxRooms: number };
+export type Options = { graceMs: number; botDelayMs: number; emptyRoomMs: number; maxRooms: number; quickMs: number; slowMs: number; reactMs: number };
 const AVATARS = 8; // one more than the seats, so everyone can look different
+const REACTIONS = 8; // must match TALK in the app
 const BOT_NAMES = ['Ace', 'Pip', 'Duke', 'Queenie', 'Dot', 'Rook'];
-const DEFAULTS: Options = { graceMs: 60_000, botDelayMs: 1_000, emptyRoomMs: 30 * 60_000, maxRooms: 2_000 };
+const DEFAULTS: Options = { graceMs: 60_000, botDelayMs: 1_000, emptyRoomMs: 30 * 60_000, maxRooms: 2_000, quickMs: 2_500, slowMs: 8_000, reactMs: 1_500 };
 
 export function createHub(options: Partial<Options> = {}) {
   const opt = { ...DEFAULTS, ...options };
@@ -27,8 +28,9 @@ export function createHub(options: Partial<Options> = {}) {
       host: room.seats.indexOf(room.host),
       phase: g ? g.phase : 'lobby',
       players: room.seats.map((s, p) => ({
-        name: s.name, avatar: s.avatar, connected: !!s.conn || s.bot, standIn: s.standIn && !s.bot, bot: s.bot,
-        bid: g?.bids[p] ?? null, won: g?.won[p] ?? 0, score: g?.scores[p] ?? 0,
+        name: s.name, avatar: s.avatar, connected: !!s.conn || s.bot, standIn: s.standIn && !s.bot, left: s.left, bot: s.bot,
+        botIn: !s.conn && !s.standIn && g ? Math.max(0, s.awayUntil - Date.now()) : null,
+        bid: g?.bids[p] ?? null, bidMood: room.bidMoods[p] ?? null, won: g?.won[p] ?? 0, score: g?.scores[p] ?? 0,
       })),
       settings: room.settings,
       maxCards: G.maxCardsFor(Math.max(G.MIN_PLAYERS, room.seats.length)),
@@ -38,6 +40,7 @@ export function createHub(options: Partial<Options> = {}) {
       trump: g ? G.trumpOf(g) : 'S',
       dealer: g?.dealer ?? 0,
       turn: g?.turn ?? 0,
+      hesitatesIn: hesitatesIn(room),
       hand: g?.hands[i] ?? [],
       legal: g ? G.legalCards(g, i) : [],
       forbiddenBid: g && g.turn === i ? G.forbiddenBid(g) : null,
@@ -45,6 +48,69 @@ export function createHub(options: Partial<Options> = {}) {
       lastTrick: g?.lastTrick ?? null,
       history: g?.history ?? [],
     };
+  }
+
+  /** Bids need a look at the whole hand, so they get more time than playing a card. */
+  const patience = (g: G.Game) => (g.phase === 'bidding' ? 1.6 : 1);
+  const hasChoice = (g: G.Game) => g.phase === 'bidding' || G.legalCards(g, g.turn).length > 1;
+
+  function hesitatesIn(room: Room): number | null {
+    const g = room.game;
+    if (!g || g.phase === 'over' || !room.settings.tells || !hasChoice(g)) return null;
+    const seat = room.seats[g.turn];
+    if (seat.standIn) return seat.bot && room.doubts ? Math.max(0, room.since - Date.now() + opt.botDelayMs * 1.2) : null;
+    return seat.conn ? Math.max(0, room.since - Date.now() + opt.slowMs * patience(g)) : null;
+  }
+
+  /** Call after the turn passes to someone. Time spent showing the last trick or round does not count as thinking. */
+  function nextTurn(room: Room) {
+    const g = room.game;
+    if (!g || g.phase === 'over') return;
+    const roundDone = g.phase === 'bidding' && g.round > 0 && g.bids.every((b) => b === null);
+    const trickDone = g.phase === 'playing' && g.trick.length === 0 && g.won.some((w) => w > 0);
+    if (g.phase === 'bidding' && g.bids.every((b) => b === null)) room.bidMoods = [];
+    room.since = Date.now() + opt.botDelayMs * (roundDone ? 3.8 : trickDone ? 2.5 : 0);
+    room.doubts = room.seats[g.turn].standIn && botDoubts(g, g.turn);
+  }
+
+  /** Make a move for a seat and note how it looked. `bot` says whether a bot was in two minds. */
+  function act(room: Room, i: number, move: { bid: number } | { card: G.Card }, bot?: boolean) {
+    const g = room.game!;
+    const took = Date.now() - room.since;
+    const rounds = g.history.length;
+    const bidding = 'bid' in move;
+    const choice = i === g.turn && hasChoice(g);
+    const slow = bot ?? took > opt.slowMs * patience(g);
+    const quick = bot === undefined ? took < opt.quickMs * patience(g) : !bot;
+    if (bidding) G.bid(g, i, move.bid);
+    else G.play(g, i, move.card);
+    const plays = bidding ? [] : g.trick.length ? g.trick : (g.lastTrick?.plays ?? []);
+    const mine = plays.find((p) => p.seat === i);
+    // Quick only looks confident when it is also strong: a bid above a fair share, or a card that takes the lead.
+    const bold = bidding ? move.bid > G.cardsInRound(g) / g.players : !!mine && G.trickWinner(plays, g.trick.length || g.phase === 'playing' ? G.trumpOf(g) : g.history[g.history.length - 1].trump) === i;
+    const mood: G.Mood | null = !room.settings.tells || !choice ? null : slow ? 'hesitant' : quick && bold ? 'confident' : null;
+    if (bidding) room.bidMoods[i] = mood;
+    else if (mine && mood) mine.mood = mood;
+    nextTurn(room);
+    if (g.history.length > rounds) botTalk(room);
+  }
+
+  function react(room: Room, seat: Seat, id: number) {
+    if (!Number.isInteger(id) || id < 0 || id >= REACTIONS) throw new Error('Unknown reaction');
+    if (Date.now() - seat.spoke < opt.reactMs) return; // no spamming
+    seat.spoke = Date.now();
+    for (const s of room.seats) s.conn?.send({ t: 'reaction', seat: room.seats.indexOf(seat), id });
+  }
+
+  /** Bots say something now and then when a round ends, about their own result. */
+  function botTalk(room: Room) {
+    const g = room.game!;
+    const last = g.history[g.history.length - 1];
+    const bots = room.seats.filter((s) => s.bot);
+    if (!last || !bots.length || Math.random() > 0.6) return;
+    const seat = bots[Math.floor(Math.random() * bots.length)];
+    const made = last.points[room.seats.indexOf(seat)] > 0;
+    setTimeout(() => rooms.has(room.code) && room.seats.includes(seat) && react(room, seat, made ? 1 : 3), opt.botDelayMs * (0.8 + Math.random())).unref();
   }
 
   function broadcast(room: Room) {
@@ -57,15 +123,18 @@ export function createHub(options: Partial<Options> = {}) {
     clearTimeout(room.botTimer);
     const g = room.game;
     if (!g || g.phase === 'over' || !room.seats[g.turn].standIn || !room.seats.some((s) => s.conn)) return;
-    // Pause after a finished trick or round, so people can see what happened.
-    const trickDone = g.phase === 'playing' && g.trick.length === 0 && g.won.some((w) => w > 0);
-    const roundDone = g.phase === 'bidding' && g.round > 0 && g.bids.every((b) => b === null);
+    if (room.seats[g.turn].standIn && !room.seats[g.turn].bot) room.doubts = false; // covering for a person: no tells
+    const covering = !room.seats[g.turn].bot;
+    const think = opt.botDelayMs * (room.doubts ? 2.6 + Math.random() * 1.4 : 0.8 + Math.random() * 0.5);
     room.botTimer = setTimeout(() => {
       const seat = g.turn;
-      if (g.phase === 'bidding') G.bid(g, seat, botBid(g, seat));
-      else G.play(g, seat, botCard(g, seat));
+      const move = g.phase === 'bidding' ? { bid: botBid(g, seat) } : { card: botCard(g, seat) };
+      const { tells } = room.settings;
+      if (covering) room.settings = { ...room.settings, tells: false };
+      act(room, seat, move, room.doubts);
+      room.settings = { ...room.settings, tells };
       broadcast(room);
-    }, opt.botDelayMs * (roundDone ? 4 : trickDone ? 2.6 : 1));
+    }, Math.max(0, room.since - Date.now()) + think);
   }
 
   function destroy(room: Room) {
@@ -99,6 +168,8 @@ export function createHub(options: Partial<Options> = {}) {
     clearTimeout(room.expiry);
     seat.conn = conn;
     seat.standIn = false;
+    // Coming back from a dropped connection is not hesitation.
+    if (room.game && room.game.turn === room.seats.indexOf(seat)) room.since = Math.max(room.since, Date.now());
     where.set(conn, { room, seat });
     pickHost(room);
     conn.send({ t: 'joined', code: room.code, token: seat.token });
@@ -111,6 +182,8 @@ export function createHub(options: Partial<Options> = {}) {
     where.delete(conn);
     const { room, seat } = at;
     seat.conn = null;
+    if (rooms.get(room.code) !== room) return; // the room has already closed
+    seat.awayUntil = Date.now() + opt.graceMs;
     seat.timer = setTimeout(() => {
       if (!room.game) return removeFromLobby(room, seat);
       seat.standIn = true;
@@ -151,7 +224,7 @@ export function createHub(options: Partial<Options> = {}) {
     const used = new Set(room?.seats.map((s) => s.avatar));
     const free = Array.from({ length: AVATARS }, (_, i) => i).filter((i) => !used.has(i));
     const pick = Number.isInteger(wanted) && free.includes(wanted as number) ? (wanted as number) : free[randomInt(free.length)];
-    return { name, avatar: pick, token: randomUUID(), conn: null, standIn: false, left: false, bot: false };
+    return { name, avatar: pick, token: randomUUID(), conn: null, standIn: false, left: false, bot: false, spoke: 0, awayUntil: 0 };
   }
 
   function addBot(room: Room) {
@@ -171,12 +244,13 @@ export function createHub(options: Partial<Options> = {}) {
         let code = '';
         do code = String(randomInt(100000, 1000000));
         while (rooms.has(code));
-        const room: Room = { code, seats: [seat], host: seat, settings: G.DEFAULT_SETTINGS, game: null };
+        const room: Room = { code, seats: [seat], host: seat, settings: G.DEFAULT_SETTINGS, game: null, bidMoods: [], since: 0, doubts: false };
         rooms.set(code, room);
         if (m.solo) {
           for (let i = 0; i < 3; i++) addBot(room);
           room.settings = { ...G.DEFAULT_SETTINGS, maxCards: 5 };
           room.game = G.newGame(room.seats.length, room.settings);
+          nextTurn(room);
         }
         return attach(conn, room, seat);
       }
@@ -219,14 +293,15 @@ export function createHub(options: Partial<Options> = {}) {
         if (seat !== room.host) throw new Error('Only the host can start');
         if (room.game) throw new Error('Game already started');
         room.game = G.newGame(room.seats.length, room.settings);
+        nextTurn(room);
         break;
       case 'bid':
         if (!room.game) throw new Error('Game not started');
-        G.bid(room.game, i, m.n);
+        act(room, i, { bid: m.n });
         break;
       case 'play':
         if (!room.game) throw new Error('Game not started');
-        G.play(room.game, i, m.card);
+        act(room, i, { card: m.card });
         break;
       case 'again':
         if (seat !== room.host) throw new Error('Only the host can restart');
@@ -234,6 +309,8 @@ export function createHub(options: Partial<Options> = {}) {
         room.game = null;
         for (const s of [...room.seats]) if (s.left || (!s.conn && !s.bot)) removeFromLobby(room, s);
         break;
+      case 'react':
+        return react(room, seat, m.id);
       case 'leave':
         return leave(conn);
       default:

@@ -6,6 +6,7 @@ const STEPS: { title: string; body: string; cards: [('S' | 'D' | 'C' | 'H'), num
   { title: 'Follow suit', body: 'Play the suit that was led if you have it. If you don’t, play anything.', cards: [['H', 9]] },
   { title: 'Win tricks', body: 'The highest card of the suit led wins, unless someone plays trump. Trump changes every round.', cards: [['C', 12]] },
   { title: 'Hit your bid exactly', body: 'Exactly right scores 10 plus your bid. One too many or too few scores nothing.', cards: [['D', 10]] },
+  { title: 'Mind your pace', body: 'Take a while over a real choice and everyone sees you hesitate. Play a strong card fast and you look confident. Bluff if you like.', cards: [['S', 13]] },
 ];
 
 export function HowToPlay({ visible, onClose }: { visible: boolean; onClose: () => void }) {

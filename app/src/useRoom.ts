@@ -11,10 +11,13 @@ const SERVER_URL =
 type Session = { code: string; token: string };
 const SESSION = 'kachuful.session';
 
+export type Said = { id: number; key: number };
+
 export function useRoom() {
   const [view, setView] = useState<RoomView | null>(null);
   const [online, setOnline] = useState(false);
   const [error, setError] = useState('');
+  const [said, setSaid] = useState<Record<number, Said>>({}); // latest table talk, by seat
   const socket = useRef<WebSocket | null>(null);
   const session = useRef<Session | null>(null);
 
@@ -39,6 +42,8 @@ export function useRoom() {
         const m = JSON.parse(String(event.data)) as ServerMessage;
         if (m.t === 'state') setView(m.view);
         if (m.t === 'error') setError(m.message);
+        if (m.t === 'reaction') setSaid((now) => ({ ...now, [m.seat]: { id: m.id, key: Date.now() } }));
+        if (m.t === 'joined') setSaid({});
         if (m.t === 'joined') {
           session.current = { code: m.code, token: m.token };
           AsyncStorage.setItem(SESSION, JSON.stringify(session.current)).catch(() => {});
@@ -112,7 +117,7 @@ export function useRoom() {
     socket.current?.close();
   }, []);
 
-  return { view, online, error, send, leave };
+  return { view, online, error, said, send, leave };
 }
 
 export type Room = ReturnType<typeof useRoom>;

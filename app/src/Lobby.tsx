@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Pressable, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { RoomView, Settings } from '../../server/src/protocol';
-import { Avatar, SEAT, seatPoint, TableFrame } from './TableFrame';
+import Svg from 'react-native-svg';
+import { Avatar } from './Avatar';
+import { Engraving } from './Ornament';
 import { Button, buzz, colors, Sheet, styles, Text } from './ui';
 import type { Room } from './useRoom';
 
@@ -25,7 +27,6 @@ export function Lobby({ room, view }: { room: Room; view: RoomView }) {
   const [editing, setEditing] = useState(false);
   const screen = useWindowDimensions();
   const width = Math.min(screen.width, 520);
-  const height = Math.max(290, Math.min(width * 1.05, screen.height - 410));
 
   const { settings, players } = view;
   const host = view.you === view.host;
@@ -39,44 +40,43 @@ export function Lobby({ room, view }: { room: Room; view: RoomView }) {
 
   return (
     <View style={{ flexGrow: 1, alignItems: 'center', paddingTop: 10 }}>
-      <TableFrame width={width} height={height}>
-        <View pointerEvents="none" style={l.centre}>
-          <Text style={{ fontSize: 15, color: colors.accentTop }}>Room code</Text>
-          <Text serif selectable style={l.code}>{view.code}</Text>
+      <View style={{ width, alignItems: 'center', paddingTop: 10, paddingBottom: 14 }}>
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', top: -width * 0.24 }]}>
+          <Svg width={width * 0.92} height={width * 0.92} viewBox="0 0 200 200"><Engraving core color={colors.accent} width={0.45} opacity={0.2} /></Svg>
         </View>
+        <Text style={{ fontSize: 15, color: colors.accentTop }}>Room code</Text>
+        <Text serif selectable style={l.code}>{view.code}</Text>
+        <Text style={styles.muted}>Share it with your friends</Text>
+      </View>
+
+      <View style={l.seats}>
         {Array.from({ length: seats }, (_, k) => {
-          const at = seatPoint(k, seats, width, height);
-          const place = { left: at.x - SEAT.w / 2, top: at.y - SEAT.h / 2 };
           const i = (view.you + k) % players.length;
           const p = k < players.length ? players[i] : undefined;
           if (!p) {
             return (
               <Pressable
                 key={k} accessibilityRole="button" accessibilityLabel={host ? 'Add a bot' : 'Empty seat'} disabled={!host}
-                onPress={() => { buzz.tap(); room.send({ t: 'addBot' }); }}
-                style={({ pressed }) => [l.seat, place, pressed && { opacity: 0.5 }]}
+                onPress={() => { buzz.tap(); room.send({ t: 'addBot' }); }} style={({ pressed }) => [l.seat, pressed && { opacity: 0.5 }]}
               >
                 <View style={l.empty}><Text style={{ fontSize: 28, lineHeight: 34, fontWeight: '300', color: colors.accent }}>{host ? '+' : ''}</Text></View>
-                <View style={l.plate}><Text style={[l.name, { color: colors.muted }]}>{host ? 'Add bot' : 'Empty'}</Text></View>
+                <Text style={[l.name, { color: colors.muted }]}>{host ? 'Add bot' : 'Empty'}</Text>
               </Pressable>
             );
           }
-          const note = p.bot ? (host ? 'Bot · remove' : 'Bot') : !p.connected ? 'Reconnecting' : i === view.host ? 'Host' : 'Ready';
+          const note = p.bot ? (host ? 'Remove bot' : 'Bot') : !p.connected ? 'Reconnecting' : i === view.host ? 'Host' : 'Ready';
           return (
             <Pressable
               key={k} disabled={!host || !p.bot} accessibilityRole={p.bot && host ? 'button' : undefined} accessibilityLabel={p.bot && host ? `Remove ${p.name}` : p.name}
-              onPress={() => { buzz.tap(); room.send({ t: 'removeBot', seat: i }); }}
-              style={[l.seat, place]}
+              onPress={() => { buzz.tap(); room.send({ t: 'removeBot', seat: i }); }} style={({ pressed }) => [l.seat, pressed && { opacity: 0.5 }]}
             >
-              <Avatar name={p.name} tone={p.avatar} faded={!p.connected} size={seats > 6 && height < 340 ? 44 : 54} />
-              <View style={l.plate}>
-                <Text numberOfLines={1} style={l.name}>{i === view.you ? 'You' : p.name}</Text>
-                <Text numberOfLines={1} style={l.note}>{note}</Text>
-              </View>
+              <Avatar name={p.name} tone={p.avatar} faded={!p.connected} />
+              <Text numberOfLines={1} style={l.name}>{i === view.you ? 'You' : p.name}</Text>
+              <Text numberOfLines={1} style={[l.note, !p.connected && { color: colors.redSoft }]}>{note}</Text>
             </Pressable>
           );
         })}
-      </TableFrame>
+      </View>
 
       <View style={[styles.screen, { paddingTop: 6, flexGrow: 0 }]}>
         {host && enough ? (
@@ -92,7 +92,7 @@ export function Lobby({ room, view }: { room: Room; view: RoomView }) {
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 16, fontWeight: '600' }}>{rounds}</Text>
             <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 19 }}>
-              Exact bid scores {settings.scoring === 'plus' ? '10 + bid' : '10 × bid'}. {settings.dealerRule ? 'Dealer rule on.' : 'Dealer rule off.'}
+              Exact bid scores {settings.scoring === 'plus' ? '10 + bid' : '10 × bid'}. {settings.dealerRule ? 'Dealer rule on.' : 'Dealer rule off.'} {settings.tells ? 'Hesitation shows.' : 'Hesitation hidden.'}
             </Text>
           </View>
           {host && <Button small kind="plain" title="Change" onPress={() => setEditing(true)}  />}
@@ -105,17 +105,17 @@ export function Lobby({ room, view }: { room: Room; view: RoomView }) {
         <Choice label="Round order" value={settings.order} options={ORDER} onPick={(order) => change({ order })} />
         <Choice label="Points for an exact bid" value={settings.scoring} options={SCORING} onPick={(scoring) => change({ scoring })} />
         <Choice label="Dealer can’t make the bids add up" value={settings.dealerRule} options={[[true, 'On'], [false, 'Off']]} onPick={(dealerRule) => change({ dealerRule })} />
+        <Choice label="Show hesitation and confidence" value={settings.tells} options={[[true, 'Show'], [false, 'Hide']]} onPick={(tells) => change({ tells })} />
       </Sheet>
     </View>
   );
 }
 
 const l = StyleSheet.create({
-  centre: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  code: { fontSize: 40, lineHeight: 48, letterSpacing: 2 },
-  seat: { position: 'absolute', width: SEAT.w, height: SEAT.h, alignItems: 'center' },
+  code: { fontSize: 50, lineHeight: 60, letterSpacing: 3 },
+  seats: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', rowGap: 14, paddingHorizontal: 10, paddingVertical: 8 },
+  seat: { width: 88, alignItems: 'center' },
   empty: { width: 54, height: 54, borderRadius: 27, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accent, backgroundColor: 'rgba(18,14,15,0.7)', alignItems: 'center', justifyContent: 'center' },
-  plate: { marginTop: -4, backgroundColor: colors.plate, borderWidth: 1, borderColor: 'rgba(216,178,106,0.25)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, minWidth: 78, maxWidth: SEAT.w, alignItems: 'center' },
-  name: { fontSize: 14, lineHeight: 18, fontWeight: '600' },
-  note: { fontSize: 12, lineHeight: 15, color: colors.muted },
+  name: { fontSize: 15, lineHeight: 19, fontWeight: '600', marginTop: 5 },
+  note: { fontSize: 13, lineHeight: 16, color: colors.muted },
 });

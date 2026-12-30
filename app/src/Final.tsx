@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Share, View } from 'react-native';
 import type { RoomView } from '../../server/src/protocol';
 import { Scoreboard } from './Scoreboard';
-import { Avatar } from './TableFrame';
+import { Avatar } from './Avatar';
+import { Speech, TalkButton } from './Talk';
 import { Button, buzz, colors, Fill, Sheet, styles, Text } from './ui';
 import type { Room } from './useRoom';
 
@@ -30,6 +31,7 @@ export function Final({ room, view }: { room: Room; view: RoomView }) {
           const rank = place(p.score);
           return (
             <View key={p.i} style={{ flex: 1, maxWidth: 116, alignItems: 'center', gap: 6 }}>
+              <Speech said={room.said[p.i]} style={{ top: -22, alignSelf: 'center' }} />
               <Avatar name={p.name} tone={p.avatar} active={rank === 1} size={rank === 1 ? 84 : 60} />
               <Text numberOfLines={1} style={{ fontSize: 17, fontWeight: '600', marginTop: 4 }}>{label(p)}</Text>
               <View style={{ alignSelf: 'stretch', height: [0, 124, 88, 62][rank], borderTopLeftRadius: 8, borderTopRightRadius: 8, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
@@ -50,7 +52,7 @@ export function Final({ room, view }: { room: Room; view: RoomView }) {
           ))}
         </View>
       )}
-      <View style={{ height: 4 }} />
+      <View style={{ alignItems: 'center', zIndex: 10 }}><TalkButton room={room} /></View>
       {view.you === view.host ? <Button title="Play again" onPress={() => room.send({ t: 'again' })} /> : <Text style={styles.muted}>Waiting for {view.players[view.host].name} to deal again</Text>}
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Button kind="plain" style={{ flex: 1 }} title="Every round" onPress={() => setScores(true)} />

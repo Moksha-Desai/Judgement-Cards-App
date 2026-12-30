@@ -9,7 +9,7 @@ import type { ClientMessage, RoomView, ServerMessage } from '../src/protocol.ts'
 async function client(url: string) {
   const ws = new WebSocket(url);
   const c = {
-    ws, view: null as RoomView | null, code: '', token: '', errors: [] as string[], gone: false,
+    ws, view: null as RoomView | null, code: '', token: '', errors: [] as string[], gone: false, heard: [] as { seat: number; id: number }[],
     send: (m: ClientMessage) => ws.send(JSON.stringify(m)),
   };
   ws.on('message', (d) => {
@@ -18,6 +18,7 @@ async function client(url: string) {
     if (m.t === 'joined') Object.assign(c, { code: m.code, token: m.token });
     if (m.t === 'error') c.errors.push(m.message);
     if (m.t === 'gone') c.gone = true;
+    if (m.t === 'reaction') c.heard.push({ seat: m.seat, id: m.id });
   });
   await new Promise((r) => ws.once('open', r));
   return c;
@@ -47,7 +48,7 @@ test('create, join, drop, stand-in, rejoin, finish, play again', async () => {
     assert.equal(a.view!.players[0].avatar, 5);
     assert.equal(new Set(a.view!.players.map((p) => p.avatar)).size, 3);
 
-    const settings = { maxCards: 3, order: 'down', dealerRule: true, scoring: 'plus' } as const;
+    const settings = { maxCards: 3, order: 'down', dealerRule: true, scoring: 'plus', tells: true } as const;
     b.send({ t: 'settings', settings });
     b.send({ t: 'start' });
     await until(() => b.errors.length === 2);
@@ -59,6 +60,7 @@ test('create, join, drop, stand-in, rejoin, finish, play again', async () => {
 
     // Player b drops and a stand-in takes over after the grace period.
     b.ws.terminate();
+    await until(() => a.view!.players[1].botIn !== null && !a.view!.players[1].connected);
     await until(() => a.view!.players[1].standIn);
     await until(() => a.view!.turn === 2 || a.view!.turn === 0);
 
@@ -87,6 +89,7 @@ test('create, join, drop, stand-in, rejoin, finish, play again', async () => {
     d.send({ t: 'leave' });
     await until(() => a.view!.players[2].standIn);
     assert.equal(a.view!.phase, 'over');
+    assert.equal(a.view!.players[2].left, true);
 
     a.send({ t: 'again' });
     await until(() => b2.view?.phase === 'lobby' && b2.view.players.length === 2);
@@ -138,6 +141,47 @@ test('bots: solo game finishes and replays; host can add and remove bots', async
     const c = await client(url);
     c.send({ t: 'join', name: 'Cy', code: a.code });
     await until(() => c.errors.length === 1); // a room with only bots is closed
+  } finally {
+    server.close();
+  }
+});
+
+test('tells: slow choices look hesitant, quick strong ones confident, forced ones neither', async () => {
+  const server = startServer(0, { botDelayMs: 1, quickMs: 60, slowMs: 200 });
+  const url = `ws://127.0.0.1:${(server.http.address() as AddressInfo).port}`;
+  try {
+    const [a, b, d] = [await client(url), await client(url), await client(url)];
+    a.send({ t: 'create', name: 'A' });
+    await until(() => !!a.code);
+    b.send({ t: 'join', name: 'B', code: a.code });
+    await until(() => a.view?.players.length === 2);
+    d.send({ t: 'join', name: 'D', code: a.code });
+    await until(() => a.view?.players.length === 3);
+    a.send({ t: 'settings', settings: { maxCards: 1, order: 'up', dealerRule: false, scoring: 'plus', tells: true } });
+    a.send({ t: 'start' });
+    await until(() => a.view?.phase === 'bidding' && a.view.turn === 1);
+    assert.ok((a.view!.hesitatesIn ?? 0) > 200);
+    b.send({ t: 'bid', n: 1 }); // quick and bold
+    await until(() => a.view!.turn === 2);
+    await sleep(380);
+    d.send({ t: 'bid', n: 0 }); // slow
+    await until(() => a.view!.turn === 0);
+    a.send({ t: 'bid', n: 0 }); // quick, but a zero says nothing
+    await until(() => a.view!.phase === 'playing');
+    assert.deepEqual(a.view!.players.map((p) => p.bidMood), [null, 'confident', 'hesitant']);
+    assert.equal(a.view!.hesitatesIn, null); // one card left, so no choice
+    await sleep(260);
+    b.send({ t: 'play', card: b.view!.legal[0] });
+    await until(() => a.view!.trick.length === 1);
+    assert.equal(a.view!.trick[0].mood, undefined);
+
+    d.send({ t: 'react', id: 2 });
+    d.send({ t: 'react', id: 3 }); // too soon, dropped
+    await until(() => a.heard.length === 1 && b.heard.length === 1);
+    assert.deepEqual(a.heard[0], { seat: 2, id: 2 });
+    d.send({ t: 'react', id: 99 });
+    await until(() => d.errors.length === 1);
+    assert.equal(a.heard.length, 1);
   } finally {
     server.close();
   }

@@ -1,19 +1,22 @@
 /** Kachuful rules. Pure logic: no network, no timers. */
 export type Suit = 'S' | 'D' | 'C' | 'H';
 export type Card = { suit: Suit; rank: number }; // rank 2..14 (14 = ace)
-export type Play = { seat: number; card: Card };
+/** How a move looked to the others, from how long a real choice took. */
+export type Mood = 'confident' | 'hesitant';
+export type Play = { seat: number; card: Card; mood?: Mood };
 export type Settings = {
   maxCards: number; // biggest round, lowered automatically when there are too many players
   order: 'up' | 'down' | 'updown';
   dealerRule: boolean; // the dealer may not make the bids add up to the number of tricks
   scoring: 'plus' | 'times'; // exact bid scores 10 + bid, or 10 x bid (a made zero scores 10)
+  tells: boolean; // show when players hesitate or act with confidence
 };
 export type RoundRow = { cards: number; trump: Suit; bids: number[]; won: number[]; points: number[] };
 
 export const TRUMPS: Suit[] = ['S', 'D', 'C', 'H'];
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 7;
-export const DEFAULT_SETTINGS: Settings = { maxCards: 10, order: 'up', dealerRule: true, scoring: 'plus' };
+export const DEFAULT_SETTINGS: Settings = { maxCards: 10, order: 'up', dealerRule: true, scoring: 'plus', tells: true };
 
 export type Game = {
   players: number;
@@ -39,9 +42,9 @@ export const cardsInRound = (g: Game) => g.rounds[g.round];
 export function checkSettings(s: Settings): Settings {
   const ok =
     s && Number.isInteger(s.maxCards) && s.maxCards >= 1 && s.maxCards <= 13 &&
-    ['up', 'down', 'updown'].includes(s.order) && typeof s.dealerRule === 'boolean' && ['plus', 'times'].includes(s.scoring);
+    ['up', 'down', 'updown'].includes(s.order) && typeof s.dealerRule === 'boolean' && typeof s.tells === 'boolean' && ['plus', 'times'].includes(s.scoring);
   if (!ok) throw new Error('Invalid settings');
-  return { maxCards: s.maxCards, order: s.order, dealerRule: s.dealerRule, scoring: s.scoring };
+  return { maxCards: s.maxCards, order: s.order, dealerRule: s.dealerRule, scoring: s.scoring, tells: s.tells };
 }
 
 export function roundPlan(players: number, s: Settings): number[] {

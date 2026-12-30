@@ -37,7 +37,7 @@ test('many full games finish with consistent scores', () => {
   for (let players = 3; players <= 7; players++) {
     for (let run = 0; run < 200; run++) {
       const order = (['up', 'down', 'updown'] as const)[run % 3];
-      const settings: G.Settings = { maxCards: 13, order, dealerRule: run % 2 === 0, scoring: run % 5 ? 'plus' : 'times' };
+      const settings: G.Settings = { maxCards: 13, order, dealerRule: run % 2 === 0, scoring: run % 5 ? 'plus' : 'times', tells: true };
       const g = G.newGame(players, settings);
       let moves = 0;
       while (g.phase !== 'over') {

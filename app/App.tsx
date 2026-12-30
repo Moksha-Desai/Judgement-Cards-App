@@ -6,6 +6,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Final } from './src/Final';
 import { Home } from './src/Home';
 import { Lobby } from './src/Lobby';
+import { Notices } from './src/Presence';
 import { Scene } from './src/Scene';
 import { Table, ROUND_MS } from './src/Table';
 import { colors, styles, Text } from './src/ui';
@@ -30,8 +31,9 @@ export default function App() {
       <Scene />
       <SafeAreaView style={{ flex: 1 }}>
         <StatusBar style="light" />
-        {!room.online && <Text style={[styles.muted, { color: colors.accent }]}>Connecting…</Text>}
+        {!room.online && <Text style={[styles.muted, { color: colors.accent }]}>{view ? 'You lost connection. Getting you back to your seat…' : 'Connecting…'}</Text>}
         {!!room.error && <Text style={{ backgroundColor: colors.red, color: colors.text, fontSize: 15, fontWeight: '700', textAlign: 'center', padding: 10, marginHorizontal: 16, borderRadius: 12, overflow: 'hidden' }}>{room.error}</Text>}
+        {view && <Notices view={view} />}
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
             {!view ? (

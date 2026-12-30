@@ -40,7 +40,7 @@ export function startServer(port: number, options: Partial<Options> = {}) {
         ws.ping();
       }
     }
-  }, 10_000);
+  }, 5_000);
 
   http.listen(port);
   return {
