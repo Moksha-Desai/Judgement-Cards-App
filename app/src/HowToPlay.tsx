@@ -17,7 +17,7 @@ export function HowToPlay({ visible, onClose }: { visible: boolean; onClose: () 
             <PlayingCard card={{ suit: s.cards[0][0], rank: s.cards[0][1] }} width={46} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 17, fontWeight: '800' }}>{s.title}</Text>
+            <Text style={{ fontSize: 17, fontWeight: '700' }}>{s.title}</Text>
             <Text style={[styles.text, { color: colors.muted, fontSize: 15, lineHeight: 20 }]}>{s.body}</Text>
           </View>
         </View>

@@ -1,4 +1,4 @@
-import { Baloo2_600SemiBold, Baloo2_700Bold, Baloo2_800ExtraBold, useFonts } from '@expo-google-fonts/baloo-2';
+import { BodoniModa_600SemiBold, useFonts } from '@expo-google-fonts/bodoni-moda';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
@@ -22,12 +22,12 @@ export default function App() {
     const timer = setTimeout(() => setShowFinal(true), ROUND_MS);
     return () => clearTimeout(timer);
   }, [over]);
-  const [fonts, fontError] = useFonts({ Baloo2_600SemiBold, Baloo2_700Bold, Baloo2_800ExtraBold });
+  const [fonts, fontError] = useFonts({ BodoniModa_600SemiBold });
   if (!fonts && !fontError) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   return (
     <SafeAreaProvider>
      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Scene calm={!!view && !(over && showFinal)} />
+      <Scene />
       <SafeAreaView style={{ flex: 1 }}>
         <StatusBar style="light" />
         {!room.online && <Text style={[styles.muted, { color: colors.accent }]}>Connecting…</Text>}

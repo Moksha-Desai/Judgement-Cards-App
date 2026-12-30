@@ -1,21 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
-import type { Card } from '../../server/src/protocol';
-import { Face, LOOKS } from './Face';
+import { Animated, Easing, TextInput, useWindowDimensions, View } from 'react-native';
+import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import { HowToPlay } from './HowToPlay';
-import { useMotion } from './Scene';
-import { Avatar } from './TableFrame';
-import { Button, buzz, colors, Fill, PlayingCard, styles, Text } from './ui';
+import { Engraving } from './Ornament';
+import { SPADE, SuitShape } from './Suit';
+import { Button, CardBack, colors, styles, Text } from './ui';
 import type { Room } from './useRoom';
 
 const NAME = 'kachuful.name';
-const LOOK = 'kachuful.look';
-const HERO: Card[] = [{ suit: 'S', rank: 14 }, { suit: 'H', rank: 13 }, { suit: 'C', rank: 12 }, { suit: 'D', rank: 11 }, { suit: 'S', rank: 10 }];
 
 export function Home({ room }: { room: Room }) {
   const [name, setName] = useState('');
-  const [look, setLook] = useState(() => Math.floor(Math.random() * LOOKS.length));
   const [code, setCode] = useState('');
   const [joining, setJoining] = useState(false);
   const [help, setHelp] = useState(false);
@@ -24,15 +20,8 @@ export function Home({ room }: { room: Room }) {
 
   useEffect(() => {
     AsyncStorage.getItem(NAME).then((saved) => saved && setName((now) => now || saved)).catch(() => {});
-    AsyncStorage.getItem(LOOK).then((saved) => saved !== null && setLook(Number(saved) % LOOKS.length || 0)).catch(() => {});
   }, []);
 
-  const pick = () => {
-    buzz.tap();
-    const next = (look + 1) % LOOKS.length;
-    setLook(next);
-    AsyncStorage.setItem(LOOK, String(next)).catch(() => {});
-  };
   const go = (send: () => void) => {
     if (!name.trim()) {
       setNeedName(true);
@@ -44,42 +33,34 @@ export function Home({ room }: { room: Room }) {
   };
 
   return (
-    <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'flex-end' }}>
-      <View style={{ flexGrow: 1, minHeight: 70, justifyContent: 'center', paddingTop: 64 }}>
-        <Text style={{ fontSize: 24, lineHeight: 26, fontWeight: '800', textAlign: 'center', color: colors.accentTop }}>The</Text>
-        <Text style={styles.title}>Judgement</Text>
-        <Text style={[styles.title, { marginTop: -8 }]}>Table</Text>
-      </View>
-      <Friends />
-      <View style={{ width: '100%', maxWidth: 520, borderTopLeftRadius: 32, borderTopRightRadius: 32, borderTopWidth: 4, borderColor: colors.accent, padding: 18, paddingBottom: 60, marginBottom: -50, gap: 12 }}>
-        <Fill radius={28} from="#4A1F86" to="#1F0A3F" />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Change your character" onPress={pick} hitSlop={8}>
-            <Avatar look={look} size={66} />
-            <View style={{ position: 'absolute', right: -4, bottom: -4, backgroundColor: colors.accent, borderRadius: 12, paddingHorizontal: 7 }}>
-              <Text allowFontScaling={false} style={{ color: colors.ink, fontSize: 12, lineHeight: 18, fontWeight: '800' }}>Swap</Text>
-            </View>
-          </Pressable>
-          <TextInput
-            ref={nameBox} style={[styles.input, { flex: 1, minWidth: 0 }, needName && !name.trim() && { borderColor: colors.accent }]}
-            placeholder={needName ? 'Type your name first' : 'Your name'} placeholderTextColor={colors.muted} maxLength={14} autoCorrect={false} value={name} onChangeText={setName} returnKeyType="done"
-          />
+    <View style={[styles.screen, { justifyContent: 'space-between', paddingBottom: 8 }]}>
+      <View style={{ flexGrow: 1, justifyContent: 'center', gap: 22, paddingVertical: 10 }}>
+        <Hero />
+        <View style={{ gap: 8 }}>
+          <Text serif style={styles.title}>The Judgement{'\n'}Table</Text>
+          <Text style={[styles.muted, { fontSize: 16 }]}>Call your tricks. Take exactly that many.</Text>
         </View>
+      </View>
+      <View style={{ gap: 12 }}>
+        <TextInput
+          ref={nameBox} style={[styles.input, needName && !name.trim() && { borderColor: colors.accentTop, borderWidth: 2 }]}
+          placeholder={needName ? 'Enter your name first' : 'Your name'} placeholderTextColor={colors.muted} maxLength={14} autoCorrect={false} value={name} onChangeText={setName} returnKeyType="done"
+        />
         {joining ? (
           <>
             <TextInput
-              style={[styles.input, { textAlign: 'center', fontSize: 28, letterSpacing: 6 }]}
+              style={[styles.input, { textAlign: 'center', fontSize: 24, letterSpacing: 6 }]}
               placeholder="Room code" placeholderTextColor={colors.muted} keyboardType="number-pad" maxLength={6} autoFocus value={code} onChangeText={(v) => setCode(v.replace(/\D/g, ''))}
             />
-            <Button title="Join the table" disabled={!room.online || code.length !== 6} onPress={() => go(() => room.send({ t: 'join', name, avatar: look, code }))} />
+            <Button title="Take a seat" disabled={!room.online || code.length !== 6} onPress={() => go(() => room.send({ t: 'join', name, code }))} />
             <Button kind="quiet" title="Back" onPress={() => setJoining(false)} />
           </>
         ) : (
           <>
-            <Button title="Play with friends" disabled={!room.online} onPress={() => go(() => room.send({ t: 'create', name, avatar: look }))} />
+            <Button title="Play with friends" disabled={!room.online} onPress={() => go(() => room.send({ t: 'create', name }))} />
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <Button kind="plain" style={{ flex: 1 }} title="Join room" onPress={() => setJoining(true)} />
-              <Button kind="plain" style={{ flex: 1 }} title="Play solo" disabled={!room.online} onPress={() => go(() => room.send({ t: 'create', name, avatar: look, solo: true }))} />
+              <Button kind="plain" style={{ flex: 1 }} title="Play solo" disabled={!room.online} onPress={() => go(() => room.send({ t: 'create', name, solo: true }))} />
             </View>
             <Button kind="quiet" title="How to play" onPress={() => setHelp(true)} />
           </>
@@ -90,48 +71,35 @@ export function Home({ room }: { room: Room }) {
   );
 }
 
-/** Four players leaning over the table, with a hand of cards in front. */
-function Friends() {
-  const width = Math.min(useWindowDimensions().width, 520);
-  const motion = useMotion();
+/** An engraved ace of spades, laid over two face-down cards. */
+function Hero() {
+  const { height } = useWindowDimensions();
+  const width = Math.max(96, Math.min(168, height * 0.19));
   const open = useRef(new Animated.Value(0)).current;
-  const sway = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.spring(open, { toValue: 1, friction: 6, tension: 45, delay: 200, useNativeDriver: true }).start();
-    if (!motion) return;
-    const step = (toValue: number) => Animated.timing(sway, { toValue, duration: 1700, useNativeDriver: true });
-    const loop = Animated.loop(Animated.sequence([step(1), step(0)]));
-    loop.start();
-    return () => loop.stop();
-  }, [motion, open, sway]);
-  const size = width * 0.31;
+    Animated.timing(open, { toValue: 1, duration: 900, delay: 150, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [open]);
+  const side = (dir: number) => ({
+    position: 'absolute' as const,
+    transform: [
+      { translateX: open.interpolate({ inputRange: [0, 1], outputRange: [0, dir * width * 0.5] }) },
+      { translateY: open.interpolate({ inputRange: [0, 1], outputRange: [0, width * 0.09] }) },
+      { rotate: open.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${dir * 13}deg`] }) },
+    ],
+  });
   return (
-    <View style={{ width, height: size * 1.2 + 24, overflow: 'hidden' }}>
-      {[1, 6, 3, 2].map((look, i) => (
-        <Animated.View
-          key={look}
-          style={{ position: 'absolute', left: width * (0.01 + i * 0.223), top: i % 3 ? 0 : 16, zIndex: i % 3 ? 0 : 1, transform: [{ translateY: sway.interpolate({ inputRange: [0, 1], outputRange: i % 2 ? [0, -6] : [-6, 0] }) }] }}
-        >
-          <Face look={look} size={size} bust />
-        </Animated.View>
-      ))}
-      {HERO.map((card, i) => {
-        const off = i - 2;
-        return (
-          <Animated.View
-            key={i}
-            style={{
-              position: 'absolute', zIndex: 3, left: width / 2 - 31, top: size * 0.8 + off * off * 5,
-              transform: [
-                { translateX: open.interpolate({ inputRange: [0, 1], outputRange: [0, off * 43] }) },
-                { rotate: open.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${off * 10}deg`] }) },
-              ],
-            }}
-          >
-            <PlayingCard card={card} width={62} />
-          </Animated.View>
-        );
-      })}
+    <View accessible accessibilityLabel="Ace of spades" style={{ alignItems: 'center', height: width * 1.55 }}>
+      <Animated.View style={side(-1)}><CardBack width={width} /></Animated.View>
+      <Animated.View style={side(1)}><CardBack width={width} /></Animated.View>
+      <View style={[styles.card, { width, height: width * 1.42, borderRadius: width * 0.09, backgroundColor: colors.paper }]}>
+        <Text serif allowFontScaling={false} style={{ position: 'absolute', left: width * 0.08, top: width * 0.03, color: colors.ink, fontSize: width * 0.24, lineHeight: width * 0.28 }}>A</Text>
+        <Svg width="100%" height="100%" viewBox="0 0 200 284">
+          <Defs><ClipPath id="ace"><Path d={SPADE} transform="translate(33 74) scale(1.34)" /></ClipPath></Defs>
+          <G transform="translate(33 74) scale(1.34)"><SuitShape suit="S" color={colors.ink} /></G>
+          <G clipPath="url(#ace)"><G transform="translate(10 52) scale(0.9)"><Engraving core color={colors.accentTop} width={0.7} opacity={0.75} /></G></G>
+          <Rect x={8} y={8} width={184} height={268} rx={10} fill="none" stroke={colors.accentLow} strokeWidth={0.8} />
+        </Svg>
+      </View>
     </View>
   );
 }

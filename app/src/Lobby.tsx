@@ -41,8 +41,8 @@ export function Lobby({ room, view }: { room: Room; view: RoomView }) {
     <View style={{ flexGrow: 1, alignItems: 'center', paddingTop: 10 }}>
       <TableFrame width={width} height={height}>
         <View pointerEvents="none" style={l.centre}>
-          <Text style={{ fontSize: 17, fontWeight: '700' }}>Room code</Text>
-          <Text selectable style={l.code}>{view.code}</Text>
+          <Text style={{ fontSize: 15, color: colors.accentTop }}>Room code</Text>
+          <Text serif selectable style={l.code}>{view.code}</Text>
         </View>
         {Array.from({ length: seats }, (_, k) => {
           const at = seatPoint(k, seats, width, height);
@@ -56,7 +56,7 @@ export function Lobby({ room, view }: { room: Room; view: RoomView }) {
                 onPress={() => { buzz.tap(); room.send({ t: 'addBot' }); }}
                 style={({ pressed }) => [l.seat, place, pressed && { opacity: 0.5 }]}
               >
-                <View style={l.empty}><Text style={{ fontSize: 34, lineHeight: 42, fontWeight: '800', color: colors.accent }}>{host ? '+' : ''}</Text></View>
+                <View style={l.empty}><Text style={{ fontSize: 28, lineHeight: 34, fontWeight: '300', color: colors.accent }}>{host ? '+' : ''}</Text></View>
                 <View style={l.plate}><Text style={[l.name, { color: colors.muted }]}>{host ? 'Add bot' : 'Empty'}</Text></View>
               </Pressable>
             );
@@ -68,7 +68,7 @@ export function Lobby({ room, view }: { room: Room; view: RoomView }) {
               onPress={() => { buzz.tap(); room.send({ t: 'removeBot', seat: i }); }}
               style={[l.seat, place]}
             >
-              <Avatar look={p.avatar} faded={!p.connected} size={seats > 6 && height < 340 ? 46 : 60} />
+              <Avatar name={p.name} tone={p.avatar} faded={!p.connected} size={seats > 6 && height < 340 ? 44 : 54} />
               <View style={l.plate}>
                 <Text numberOfLines={1} style={l.name}>{i === view.you ? 'You' : p.name}</Text>
                 <Text numberOfLines={1} style={l.note}>{note}</Text>
@@ -82,15 +82,15 @@ export function Lobby({ room, view }: { room: Room; view: RoomView }) {
         {host && enough ? (
           <Button title={`Start with ${players.length} players`} onPress={() => room.send({ t: 'start' })} />
         ) : host ? (
-          <Text style={[styles.heading, { fontSize: 18 }]}>{players.length === 1 ? 'Two more to start' : 'One more to start'}</Text>
+          <Text style={[styles.heading, { fontSize: 17 }]}>{players.length === 1 ? 'Two more to start' : 'One more to start'}</Text>
         ) : (
-          <Text style={[styles.heading, { fontSize: 18 }]}>Waiting for {players[view.host].name} to start</Text>
+          <Text style={[styles.heading, { fontSize: 17 }]}>Waiting for {players[view.host].name} to start</Text>
         )}
         <Button kind={host && enough ? 'plain' : 'main'} title="Invite friends" onPress={invite} />
 
         <View style={[styles.panel, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 16, fontWeight: '800' }}>{rounds}</Text>
+            <Text style={{ fontSize: 16, fontWeight: '600' }}>{rounds}</Text>
             <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 19 }}>
               Exact bid scores {settings.scoring === 'plus' ? '10 + bid' : '10 × bid'}. {settings.dealerRule ? 'Dealer rule on.' : 'Dealer rule off.'}
             </Text>
@@ -112,10 +112,10 @@ export function Lobby({ room, view }: { room: Room; view: RoomView }) {
 
 const l = StyleSheet.create({
   centre: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  code: { fontSize: 42, lineHeight: 48, fontWeight: '800', letterSpacing: 3, color: colors.accentTop, textShadowColor: '#04414A', textShadowOffset: { width: 0, height: 3 }, textShadowRadius: 0 },
+  code: { fontSize: 40, lineHeight: 48, letterSpacing: 2 },
   seat: { position: 'absolute', width: SEAT.w, height: SEAT.h, alignItems: 'center' },
-  empty: { width: 60, height: 60, borderRadius: 30, borderWidth: 3, borderStyle: 'dashed', borderColor: colors.muted, backgroundColor: 'rgba(31,10,58,0.75)', alignItems: 'center', justifyContent: 'center' },
-  plate: { marginTop: -4, backgroundColor: colors.plate, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, minWidth: 78, maxWidth: SEAT.w, alignItems: 'center' },
-  name: { fontSize: 14, lineHeight: 18, fontWeight: '800' },
-  note: { fontSize: 12, lineHeight: 15, color: colors.muted, fontWeight: '600' },
+  empty: { width: 54, height: 54, borderRadius: 27, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accent, backgroundColor: 'rgba(18,14,15,0.7)', alignItems: 'center', justifyContent: 'center' },
+  plate: { marginTop: -4, backgroundColor: colors.plate, borderWidth: 1, borderColor: 'rgba(216,178,106,0.25)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, minWidth: 78, maxWidth: SEAT.w, alignItems: 'center' },
+  name: { fontSize: 14, lineHeight: 18, fontWeight: '600' },
+  note: { fontSize: 12, lineHeight: 15, color: colors.muted },
 });

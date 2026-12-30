@@ -8,6 +8,8 @@ const PATHS = {
   C: 'M42 45H58L54 66C55 80 58 89 66 95H34C42 89 45 80 46 66Z',
 };
 
+export const SPADE = PATHS.S;
+
 /** The suit shape on a 100 x 100 grid, for use inside another drawing. */
 export function SuitShape({ suit, color }: { suit: Suit; color: string }) {
   return (

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Card, PlayerView, RoomView } from '../../server/src/protocol';
 import { Scoreboard } from './Scoreboard';
@@ -61,7 +61,7 @@ export function Table({ room, view }: { room: Room; view: RoomView }) {
   if (over && !between) status = 'Counting up the scores';
   else if (between) {
     const miss = Math.abs(last.won[view.you] - last.bids[view.you]);
-    status = nailed ? `Nailed it! +${last.points[view.you]}` : `Missed by ${miss}`;
+    status = nailed ? `Exactly right. +${last.points[view.you]}` : `Missed by ${miss}`;
     detail = `You bid ${last.bids[view.you]} and won ${last.won[view.you]}`;
   } else if (mine && bidding) {
     status = 'How many will you win?';
@@ -69,7 +69,7 @@ export function Table({ room, view }: { room: Room; view: RoomView }) {
   } else if (mine) {
     status = 'Your turn';
     const left = (view.players[view.you].bid ?? 0) - view.players[view.you].won;
-    detail = left > 0 ? `Win ${left} more` : left === 0 ? 'You’ve hit your bid. Win no more!' : 'Over your bid this round';
+    detail = left > 0 ? `Win ${left} more` : left === 0 ? 'Bid made. Avoid winning any more' : 'Over your bid this round';
   } else if (winner !== undefined) status = `${name(winner)} won the trick`;
 
   return (
@@ -77,7 +77,7 @@ export function Table({ room, view }: { room: Room; view: RoomView }) {
       <View style={[t.bar, { width }]}>
         <Button small kind="plain" title="Scores" style={{ width: 88 }} onPress={() => setPanel('scores')} />
         <View style={{ alignItems: 'center' }}>
-          <Text style={{ fontWeight: '800', fontSize: 20 }}>Round {round + 1} of {view.totalRounds}</Text>
+          <Text serif style={{ fontSize: 20 }}>Round {round + 1} of {view.totalRounds}</Text>
         </View>
         <Button small kind="plain" title="Leave" style={{ width: 88 }} onPress={() => setPanel('leave')} />
       </View>
@@ -108,7 +108,7 @@ export function Table({ room, view }: { room: Room; view: RoomView }) {
       </TableFrame>
 
       <View style={t.status}>
-        <Text accessibilityLiveRegion="polite" style={[styles.heading, mine && { color: colors.accent }, nailed && { color: colors.good, fontSize: 26 }]}>{status}</Text>
+        <Text serif accessibilityLiveRegion="polite" style={[styles.heading, mine && { color: colors.accentTop }, nailed && { color: colors.good, fontSize: 26 }]}>{status}</Text>
         {!!detail && <Text style={styles.muted}>{detail}</Text>}
       </View>
 
@@ -123,9 +123,9 @@ export function Table({ room, view }: { room: Room; view: RoomView }) {
                 buzz.tap();
                 room.send({ t: 'bid', n: bid });
               }}
-              style={({ pressed }) => [t.chip, pressed && { transform: [{ scale: 0.88 }] }, bid === view.forbiddenBid && { opacity: 0.25 }]}
+              style={({ pressed }) => [t.chip, pressed && { backgroundColor: colors.accent }, bid === view.forbiddenBid && { opacity: 0.25 }]}
             >
-              <Text allowFontScaling={false} style={{ fontSize: 21, fontWeight: '900' }}>{bid}</Text>
+              <Text serif allowFontScaling={false} style={{ fontSize: 23, color: colors.accentTop }}>{bid}</Text>
             </Pressable>
           ))}
         </View>
@@ -176,19 +176,19 @@ function Seat({ player, small, label, at, active, dealer, result }: SeatProps) {
   const ink = active ? { color: colors.ink } : null;
   return (
     <View style={[t.seat, { left: at.x - SEAT.w / 2, top: at.y - SEAT.h / 2 }]}>
-      <Avatar look={player.avatar} active={active} faded={!!away} size={small ? 50 : 60} />
+      <Avatar name={player.name} tone={player.avatar} active={active} faded={!!away} size={small ? 46 : 54} />
       <Bubble bid={player.bid} />
       <View accessibilityLabel={`${player.score} points`} style={t.score}>
-        <Text allowFontScaling={false} style={{ color: colors.ink, fontSize: 12, fontWeight: '900' }}>{player.score}</Text>
+        <Text allowFontScaling={false} style={{ color: colors.ink, fontSize: 12, fontWeight: '700' }}>{player.score}</Text>
       </View>
       {dealer && (
         <View accessibilityLabel="Dealer" style={t.dealer}>
-          <Text allowFontScaling={false} style={{ color: colors.text, fontSize: 11, fontWeight: '900' }}>D</Text>
+          <Text allowFontScaling={false} style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>D</Text>
         </View>
       )}
       <View style={[t.plate, active && { backgroundColor: colors.accent }]}>
-        <Text numberOfLines={1} style={[{ fontSize: 14, lineHeight: 17, fontWeight: '800' }, ink]}>{label}</Text>
-        <Text numberOfLines={1} style={[{ fontSize: 13, lineHeight: 16, fontWeight: '700', color: result?.points || exact ? colors.good : colors.muted }, ink]}>{line}</Text>
+        <Text numberOfLines={1} style={[{ fontSize: 14, lineHeight: 17, fontWeight: '600' }, ink]}>{label}</Text>
+        <Text numberOfLines={1} style={[{ fontSize: 13, lineHeight: 16, fontWeight: '500', color: result?.points || exact ? colors.good : colors.muted }, ink]}>{line}</Text>
       </View>
     </View>
   );
@@ -201,7 +201,7 @@ function Bubble({ bid }: { bid: number | null }) {
   useEffect(() => {
     if (before.current === null && bid !== null) {
       Animated.sequence([
-        Animated.spring(show, { toValue: 1, friction: 5, tension: 90, useNativeDriver: true }),
+        Animated.timing(show, { toValue: 1, duration: 220, useNativeDriver: true }),
         Animated.delay(1100),
         Animated.timing(show, { toValue: 0, duration: 200, useNativeDriver: true }),
       ]).start();
@@ -209,8 +209,8 @@ function Bubble({ bid }: { bid: number | null }) {
     before.current = bid;
   }, [bid, show]);
   return (
-    <Animated.View pointerEvents="none" style={[t.bubble, { opacity: show, transform: [{ scale: show }] }]}>
-      <Text allowFontScaling={false} style={{ color: colors.ink, fontSize: 24, lineHeight: 32, fontWeight: '800' }}>{bid ?? ''}</Text>
+    <Animated.View pointerEvents="none" style={[t.bubble, { opacity: show, transform: [{ translateY: show.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] }]}>
+      <Text serif allowFontScaling={false} style={{ color: colors.ink, fontSize: 21, lineHeight: 27 }}>{bid ?? ''}</Text>
     </Animated.View>
   );
 }
@@ -221,10 +221,10 @@ function TrickCard({ card, width, from, to, won, collectTo }: { card: Card; widt
   const lift = useRef(new Animated.Value(1)).current;
   const collecting = collectTo !== null;
   useEffect(() => {
-    Animated.spring(arrive, { toValue: 1, friction: 8, tension: 70, useNativeDriver: true }).start();
+    Animated.timing(arrive, { toValue: 1, duration: 340, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [arrive]);
   useEffect(() => {
-    if (won) Animated.spring(lift, { toValue: 1.2, friction: 5, useNativeDriver: true }).start();
+    if (won) Animated.timing(lift, { toValue: 1.14, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [won, lift]);
   useEffect(() => {
     if (collecting) Animated.timing(collect, { toValue: 1, duration: 450, useNativeDriver: true }).start();
@@ -278,7 +278,7 @@ function Hand({ room, view, width, twoRows, choosing }: { room: Room; view: Room
 function Dealt({ order, style, rotate, children }: { order: number; style: { left: number; top: number }; rotate: string; children: React.ReactNode }) {
   const deal = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.spring(deal, { toValue: 1, friction: 8, tension: 60, delay: order * 60, useNativeDriver: true }).start();
+    Animated.timing(deal, { toValue: 1, duration: 420, delay: order * 60, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [deal, order]);
   return (
     <Animated.View
@@ -290,16 +290,16 @@ function Dealt({ order, style, rotate, children }: { order: number; style: { lef
 }
 
 const t = StyleSheet.create({
-  bubble: { position: 'absolute', top: -14, right: 2, minWidth: 40, height: 40, borderRadius: 20, borderBottomLeftRadius: 4, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', zIndex: 5 },
+  bubble: { position: 'absolute', top: -10, right: 6, minWidth: 34, height: 34, borderRadius: 8, backgroundColor: colors.accentTop, alignItems: 'center', justifyContent: 'center', zIndex: 5 },
   bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 6 },
   centre: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  trump: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.paper, borderWidth: 3, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  trumpText: { fontSize: 13, lineHeight: 17, fontWeight: '700', marginTop: 2 },
+  trump: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.paper, borderWidth: 1.5, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  trumpText: { fontSize: 13, lineHeight: 17, color: colors.accentTop, marginTop: 3 },
   seat: { position: 'absolute', width: SEAT.w, height: SEAT.h, alignItems: 'center' },
   score: { position: 'absolute', top: -2, left: 8, minWidth: 24, height: 20, paddingHorizontal: 5, borderRadius: 10, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
   dealer: { position: 'absolute', top: -2, right: 12, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
-  plate: { marginTop: -4, backgroundColor: colors.plate, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, alignItems: 'center', minWidth: 80, maxWidth: SEAT.w },
+  plate: { marginTop: -4, backgroundColor: colors.plate, borderWidth: 1, borderColor: 'rgba(216,178,106,0.25)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, alignItems: 'center', minWidth: 80, maxWidth: SEAT.w },
   status: { minHeight: 56, justifyContent: 'center', paddingHorizontal: 12 },
-  bids: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingHorizontal: 8, paddingBottom: 6 },
-  chip: { width: CHIP, height: CHIP, borderRadius: CHIP / 2, backgroundColor: '#E23D74', borderWidth: 5, borderColor: '#FFF9EE', borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  bids: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingHorizontal: 8, paddingTop: 6, paddingBottom: 4 },
+  chip: { width: CHIP, height: CHIP, borderRadius: 12, backgroundColor: 'rgba(216,178,106,0.12)', borderWidth: 1.5, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
 });
