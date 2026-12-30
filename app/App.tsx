@@ -1,12 +1,12 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Final } from './src/Final';
 import { Home } from './src/Home';
 import { Lobby } from './src/Lobby';
-import { Table, TRICK_MS } from './src/Table';
-import { colors, styles } from './src/ui';
+import { Table, ROUND_MS } from './src/Table';
+import { colors, styles, Text } from './src/ui';
 import { useRoom } from './src/useRoom';
 
 export default function App() {
@@ -17,15 +17,15 @@ export default function App() {
   const [showFinal, setShowFinal] = useState(false);
   useEffect(() => {
     if (!over) return setShowFinal(false);
-    const timer = setTimeout(() => setShowFinal(true), TRICK_MS);
+    const timer = setTimeout(() => setShowFinal(true), ROUND_MS);
     return () => clearTimeout(timer);
   }, [over]);
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.felt }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
         <StatusBar style="light" />
-        {!room.online && <Text style={[styles.muted, { color: colors.gold }]}>Connecting…</Text>}
-        {!!room.error && <Text style={[styles.muted, { color: colors.gold }]}>{room.error}</Text>}
+        {!room.online && <Text style={[styles.muted, { color: colors.accent }]}>Connecting…</Text>}
+        {!!room.error && <Text style={{ backgroundColor: colors.red, color: colors.text, fontSize: 15, fontWeight: '700', textAlign: 'center', padding: 10, marginHorizontal: 16, borderRadius: 12, overflow: 'hidden' }}>{room.error}</Text>}
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
             {!view ? (

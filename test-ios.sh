@@ -23,7 +23,7 @@ fi
 
 echo
 echo "Opening the game in the simulator, inside the Expo Go test app (installed there automatically)."
-echo "Tap Create room, then in a second Terminal window run"
+echo "Tap Play solo to try a game alone. To test a shared room, run this in a second Terminal window:"
 echo "  cd \"$PWD/server\" && npm run practice -- ROOMCODE"
 echo
 cd app

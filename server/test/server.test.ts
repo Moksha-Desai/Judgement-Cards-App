@@ -96,3 +96,47 @@ test('create, join, drop, stand-in, rejoin, finish, play again', async () => {
     server.close();
   }
 });
+
+test('bots: solo game finishes and replays; host can add and remove bots', async () => {
+  const server = startServer(0, { graceMs: 80, botDelayMs: 1 });
+  const url = `ws://127.0.0.1:${(server.http.address() as AddressInfo).port}`;
+  try {
+    const a = await client(url);
+    a.send({ t: 'create', name: 'Asha', solo: true });
+    let acted = '';
+    await until(() => {
+      const v = a.view;
+      if (!v || v.phase === 'over') return v?.phase === 'over';
+      const key = `${v.round}:${v.phase}:${v.hand.length}`;
+      if (v.turn === v.you && key !== acted) {
+        acted = key;
+        if (v.phase === 'bidding') a.send({ t: 'bid', n: v.forbiddenBid === 0 ? 1 : 0 });
+        else a.send({ t: 'play', card: v.legal[0] });
+      }
+      return false;
+    }, 8000);
+    assert.equal(a.view!.history.length, 5);
+    assert.equal(a.view!.players.filter((p) => p.bot && p.connected && !p.standIn).length, 3);
+    a.send({ t: 'again' });
+    await until(() => a.view!.phase === 'lobby' && a.view!.players.length === 4);
+
+    const b = await client(url);
+    b.send({ t: 'join', name: 'Bina', code: a.code });
+    await until(() => a.view!.players.length === 5);
+    b.send({ t: 'addBot' });
+    await until(() => b.errors.length === 1);
+    a.send({ t: 'removeBot', seat: 0 });
+    await until(() => a.errors.length === 1);
+    a.send({ t: 'removeBot', seat: 1 });
+    await until(() => b.view!.you === 3 && a.view!.players.length === 4);
+    a.send({ t: 'leave' });
+    await until(() => b.view!.players[b.view!.host].name === 'Bina');
+    b.send({ t: 'leave' });
+    await sleep(50);
+    const c = await client(url);
+    c.send({ t: 'join', name: 'Cy', code: a.code });
+    await until(() => c.errors.length === 1); // a room with only bots is closed
+  } finally {
+    server.close();
+  }
+});

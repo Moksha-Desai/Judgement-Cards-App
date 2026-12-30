@@ -28,7 +28,8 @@ Needs Xcode with an iOS simulator installed.
     cd ~/Projects/kachuful
     ./test-ios.sh
 
-Tap Create room, then fill the other seats from a second Terminal window:
+Tap Play solo for a game against bots, or Play with friends and add bots to empty seats.
+To test with players that behave like real people joining, use a second Terminal window:
 
     cd ~/Projects/kachuful/server
     npm run practice -- 123456
@@ -48,6 +49,7 @@ Use your own room code. Add a number after it for more practice players (up to 6
 - Exact bid scores 10 + bid. Anything else scores 0.
 - The host can change these in the lobby: biggest round, round order (up, down, or up then down),
   the dealer rule, and scoring (10 + bid, or 10 x bid with 10 for a made zero).
+- Bots can fill empty seats. Solo games use three bots and five rounds.
 - A player who is disconnected for 60 seconds is played by a bot until they return.
 
 ## Checks

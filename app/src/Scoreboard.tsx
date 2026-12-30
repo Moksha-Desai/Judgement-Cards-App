@@ -1,36 +1,40 @@
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 import type { RoomView } from '../../server/src/protocol';
-import { colors, styles, SUIT } from './ui';
+import { colors, styles, SUIT, Text } from './ui';
 
 export function Scoreboard({ view }: { view: RoomView }) {
-  const cell = { width: 72, color: colors.paper, textAlign: 'center' as const, paddingVertical: 4 };
+  // Fit every player on screen when possible, and scroll sideways only when names would get too narrow.
+  const room = Math.min(useWindowDimensions().width, 520) - 76;
+  const width = Math.max(50, Math.min(76, Math.floor(room / (view.players.length + 1))));
+  const cell = { width, textAlign: 'center' as const, paddingVertical: 5, fontSize: 14, fontWeight: '600' as const };
+  const best = Math.max(...view.players.map((p) => p.score));
   return (
-    <View style={styles.panel}>
-      <ScrollView horizontal>
-        <View>
-          <View style={{ flexDirection: 'row' }}>
-            <Text style={cell}>Round</Text>
+    <View style={{ gap: 8 }}>
+      <ScrollView horizontal contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+        <View style={{ borderRadius: 14, overflow: 'hidden' }}>
+          <View style={{ flexDirection: 'row', backgroundColor: colors.panel }}>
+            <Text style={[cell, { color: colors.muted }]}>Cards</Text>
             {view.players.map((p, i) => (
-              <Text key={i} numberOfLines={1} style={[cell, { fontWeight: '700' }]}>{p.name}</Text>
+              <Text key={i} numberOfLines={1} style={[cell, { fontWeight: '800' }]}>{i === view.you ? 'You' : p.name}</Text>
             ))}
           </View>
           {view.history.map((r, n) => (
-            <View key={n} style={{ flexDirection: 'row' }}>
-              <Text style={cell}>{r.cards} {SUIT[r.trump]}</Text>
+            <View key={n} style={{ flexDirection: 'row', backgroundColor: n % 2 ? colors.plate : 'transparent' }}>
+              <Text style={[cell, { color: colors.muted }]}>{r.cards} {SUIT[r.trump]}</Text>
               {r.points.map((pts, i) => (
-                <Text key={i} style={[cell, !pts && { color: colors.muted }]}>{pts} ({r.won[i]}/{r.bids[i]})</Text>
+                <Text key={i} style={[cell, { color: pts ? colors.good : colors.muted }]}>{pts ? `+${pts}` : `${r.won[i]} of ${r.bids[i]}`}</Text>
               ))}
             </View>
           ))}
-          <View style={{ flexDirection: 'row' }}>
-            <Text style={[cell, { color: colors.gold }]}>Total</Text>
+          <View style={{ flexDirection: 'row', backgroundColor: colors.panel }}>
+            <Text style={[cell, { color: colors.muted }]}>Total</Text>
             {view.players.map((p, i) => (
-              <Text key={i} style={[cell, { color: colors.gold, fontWeight: '800' }]}>{p.score}</Text>
+              <Text key={i} style={[cell, { fontSize: 18, fontWeight: '900' }, best > 0 && p.score === best && { color: colors.accent }]}>{p.score}</Text>
             ))}
           </View>
         </View>
       </ScrollView>
-      <Text style={styles.muted}>Points (tricks won / bid)</Text>
+      <Text style={[styles.muted, { fontSize: 14 }]}>{view.history.length ? 'Green is an exact bid. Grey shows tricks won of tricks bid.' : 'Scores appear after the first round.'}</Text>
     </View>
   );
 }

@@ -5,11 +5,12 @@ import { botBid, botCard } from './bot.ts';
 import type { ClientMessage, RoomView, ServerMessage } from './protocol.ts';
 
 export type Conn = { send: (m: ServerMessage) => void };
-type Seat = { name: string; token: string; conn: Conn | null; standIn: boolean; left: boolean; timer?: NodeJS.Timeout };
+type Seat = { name: string; token: string; conn: Conn | null; standIn: boolean; left: boolean; bot: boolean; timer?: NodeJS.Timeout };
 type Room = { code: string; seats: Seat[]; host: Seat; settings: G.Settings; game: G.Game | null; botTimer?: NodeJS.Timeout; expiry?: NodeJS.Timeout };
 
 export type Options = { graceMs: number; botDelayMs: number; emptyRoomMs: number; maxRooms: number };
-const DEFAULTS: Options = { graceMs: 60_000, botDelayMs: 1_800, emptyRoomMs: 30 * 60_000, maxRooms: 2_000 };
+const BOT_NAMES = ['Ace', 'Pip', 'Duke', 'Queenie', 'Dot', 'Rook'];
+const DEFAULTS: Options = { graceMs: 60_000, botDelayMs: 1_000, emptyRoomMs: 30 * 60_000, maxRooms: 2_000 };
 
 export function createHub(options: Partial<Options> = {}) {
   const opt = { ...DEFAULTS, ...options };
@@ -25,7 +26,7 @@ export function createHub(options: Partial<Options> = {}) {
       host: room.seats.indexOf(room.host),
       phase: g ? g.phase : 'lobby',
       players: room.seats.map((s, p) => ({
-        name: s.name, connected: !!s.conn, standIn: s.standIn,
+        name: s.name, connected: !!s.conn || s.bot, standIn: s.standIn && !s.bot, bot: s.bot,
         bid: g?.bids[p] ?? null, won: g?.won[p] ?? 0, score: g?.scores[p] ?? 0,
       })),
       settings: room.settings,
@@ -55,12 +56,15 @@ export function createHub(options: Partial<Options> = {}) {
     clearTimeout(room.botTimer);
     const g = room.game;
     if (!g || g.phase === 'over' || !room.seats[g.turn].standIn || !room.seats.some((s) => s.conn)) return;
+    // Pause after a finished trick or round, so people can see what happened.
+    const trickDone = g.phase === 'playing' && g.trick.length === 0 && g.won.some((w) => w > 0);
+    const roundDone = g.phase === 'bidding' && g.round > 0 && g.bids.every((b) => b === null);
     room.botTimer = setTimeout(() => {
       const seat = g.turn;
       if (g.phase === 'bidding') G.bid(g, seat, botBid(g, seat));
       else G.play(g, seat, botCard(g, seat));
       broadcast(room);
-    }, opt.botDelayMs);
+    }, opt.botDelayMs * (roundDone ? 4 : trickDone ? 2.6 : 1));
   }
 
   function destroy(room: Room) {
@@ -72,13 +76,13 @@ export function createHub(options: Partial<Options> = {}) {
 
   function pickHost(room: Room) {
     if (room.host.conn && room.seats.includes(room.host)) return;
-    room.host = room.seats.find((s) => s.conn) ?? room.seats.find((s) => !s.left) ?? room.seats[0];
+    room.host = room.seats.find((s) => s.conn) ?? room.seats.find((s) => !s.left && !s.bot) ?? room.seats[0];
   }
 
   function removeFromLobby(room: Room, seat: Seat) {
     clearTimeout(seat.timer);
     room.seats.splice(room.seats.indexOf(seat), 1);
-    if (!room.seats.length) return destroy(room);
+    if (!room.seats.some((s) => !s.bot)) return destroy(room);
     pickHost(room);
     broadcast(room);
   }
@@ -128,6 +132,7 @@ export function createHub(options: Partial<Options> = {}) {
       removeFromLobby(room, seat);
     } else {
       seat.left = true;
+      if (room.seats.every((s) => s.left || s.bot)) return destroy(room);
       seat.standIn = true;
       pickHost(room);
       broadcast(room);
@@ -142,7 +147,14 @@ export function createHub(options: Partial<Options> = {}) {
     if (!name) throw new Error('Enter your name');
     const taken = new Set(room?.seats.map((s) => s.name));
     for (let n = 2, base = name; taken.has(name); n++) name = `${base} ${n}`;
-    return { name, token: randomUUID(), conn: null, standIn: false, left: false };
+    return { name, token: randomUUID(), conn: null, standIn: false, left: false, bot: false };
+  }
+
+  function addBot(room: Room) {
+    if (room.seats.length >= G.MAX_PLAYERS) throw new Error('The table is full');
+    const taken = new Set(room.seats.map((s) => s.name));
+    const seat = newSeat(room, BOT_NAMES.find((n) => !taken.has(n)) ?? 'Bot');
+    room.seats.push({ ...seat, token: '', standIn: true, bot: true });
   }
 
   function handle(conn: Conn, m: ClientMessage) {
@@ -157,6 +169,11 @@ export function createHub(options: Partial<Options> = {}) {
         while (rooms.has(code));
         const room: Room = { code, seats: [seat], host: seat, settings: G.DEFAULT_SETTINGS, game: null };
         rooms.set(code, room);
+        if (m.solo) {
+          for (let i = 0; i < 3; i++) addBot(room);
+          room.settings = { ...G.DEFAULT_SETTINGS, maxCards: 5 };
+          room.game = G.newGame(room.seats.length, room.settings);
+        }
         return attach(conn, room, seat);
       }
       const room = rooms.get(String(m.code));
@@ -183,6 +200,17 @@ export function createHub(options: Partial<Options> = {}) {
         if (room.game) throw new Error('Game already started');
         room.settings = G.checkSettings(m.settings);
         break;
+      case 'addBot':
+        if (seat !== room.host) throw new Error('Only the host can add bots');
+        if (room.game) throw new Error('Game already started');
+        addBot(room);
+        break;
+      case 'removeBot':
+        if (seat !== room.host) throw new Error('Only the host can remove bots');
+        if (room.game) throw new Error('Game already started');
+        if (!room.seats[m.seat]?.bot) throw new Error('That seat is not a bot');
+        room.seats.splice(m.seat, 1);
+        break;
       case 'start':
         if (seat !== room.host) throw new Error('Only the host can start');
         if (room.game) throw new Error('Game already started');
@@ -200,7 +228,7 @@ export function createHub(options: Partial<Options> = {}) {
         if (seat !== room.host) throw new Error('Only the host can restart');
         if (room.game?.phase !== 'over') throw new Error('The game is not over');
         room.game = null;
-        for (const s of [...room.seats]) if (s.left || !s.conn) removeFromLobby(room, s);
+        for (const s of [...room.seats]) if (s.left || (!s.conn && !s.bot)) removeFromLobby(room, s);
         break;
       case 'leave':
         return leave(conn);
